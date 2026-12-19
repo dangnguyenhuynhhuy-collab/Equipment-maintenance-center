@@ -50,6 +50,8 @@ export type ThermalPointRow = {
   warnC: number
   critC: number
   notes: string | null
+  area: string | null
+  machineCode: string | null
   equipmentId: number | null
   equipmentCode: string | null
   equipmentVi: string | null
@@ -66,6 +68,8 @@ export type ThermalOverview = {
   byProcess: Array<{ process: string; points: number; measured: number; warn: number; crit: number }>
   points: ThermalPointRow[]
   sources: string[]
+  areas?: Array<{ area: string; points: number }>
+  demoPoints?: number
 }
 
 export type ThermalReadingRow = {

@@ -6,6 +6,7 @@ import { PageHeader } from '../components/PageHeader'
 import { EmptyState } from '../components/EmptyState'
 import { Modal } from '../components/Modal'
 import { useToast } from '../components/Toast'
+import { ThermalBatchEntry } from '../components/ThermalBatchEntry'
 import { useAuth } from '../lib/auth'
 import { DEMO_MODE } from '../lib/demo'
 import {
@@ -43,18 +44,20 @@ export function ProcessThermal() {
   const [entryDate, setEntryDate] = useState<string | null>(null)
   const [pointForm, setPointForm] = useState<ThermalPointRow | 'new' | null>(null)
   const [importOpen, setImportOpen] = useState(false)
+  const [batchOpen, setBatchOpen] = useState(false)
+  const [area, setArea] = useState('')
   const [viewer, setViewer] = useState<{ id: number; caption: string } | null>(null)
 
   useEffect(() => {
     setLoading(true)
-    api<ThermalOverview>('/maintenance/thermal/overview' + buildQuery({ process: process || undefined }))
+    api<ThermalOverview>('/maintenance/thermal/overview' + buildQuery({ process: process || undefined, area: area || undefined }))
       .then(setData)
       .catch((e) => {
         notify('error', e instanceof Error ? e.message : String(e))
         setData(null)
       })
       .finally(() => setLoading(false))
-  }, [process, reloadKey, notify])
+  }, [process, area, reloadKey, notify])
 
   useEffect(() => {
     if (selected === null) {
@@ -72,7 +75,7 @@ export function ProcessThermal() {
     const q = search.trim().toLowerCase()
     return data.points
       .filter((p) => (!levelFilter ? true : levelFilter === 'NONE' ? !p.latest : p.latest?.level === levelFilter))
-      .filter((p) => !q || [p.code, p.nameVi, p.nameZh, p.equipmentCode ?? ''].some((x) => x.toLowerCase().includes(q)))
+      .filter((p) => !q || [p.code, p.nameVi, p.nameZh, p.equipmentCode ?? '', p.machineCode ?? ''].some((x) => x.toLowerCase().includes(q)))
       .sort(
         (a, b) =>
           PROCESSES.indexOf(a.process as (typeof PROCESSES)[number]) - PROCESSES.indexOf(b.process as (typeof PROCESSES)[number]) ||
@@ -133,12 +136,29 @@ export function ProcessThermal() {
         subtitle={L('Luyện su, ép đùn, thành hình, lưu hóa: nhiệt độ, ngưỡng riêng từng điểm và ảnh nhiệt đính kèm', '密炼、挤出、成型、硫化：温度、各测点阈值与热像图片')}
         actions={canEdit ? (
           <>
-            <button type="button" className="btn-ghost" onClick={() => setImportOpen(true)}>{L('Nhập từ Excel', '从 Excel 导入')}</button>
-            <button type="button" className="btn-primary" onClick={() => setPointForm('new')}>+ {L('Thêm điểm đo', '新增测温点')}</button>
+            {(data?.areas?.length ?? 0) > 0 && <button type="button" className="btn-primary" onClick={() => setBatchOpen(true)}>{L('Nhập kết quả đo', '录入测温结果')}</button>}
+            <button type="button" className="btn-ghost" onClick={() => setImportOpen(true)}>{L('Nhập điểm từ Excel', '从 Excel 导入测点')}</button>
+            <button type="button" className="btn-ghost" onClick={() => setPointForm('new')}>+ {L('Thêm điểm đo', '新增测温点')}</button>
           </>
         ) : undefined}
       />
 
+      {(data?.areas?.length ?? 0) > 0 && (
+        <div className="mb-3 flex flex-wrap items-center gap-2">
+          <span className="text-[12px] text-slate-500">{L('Khu vực', '区域')}:</span>
+          {[{ area: '', points: 0 }, ...(data?.areas ?? [])].map((a) => (
+            <button key={a.area || 'ALL'} type="button" onClick={() => setArea(a.area)}
+              className={'rounded-full border px-3 py-1 text-[12.5px] ' + (area === a.area ? 'border-navy-700 bg-navy-700 text-white' : 'border-slate-200 bg-white text-slate-700 hover:border-navy-300')}>
+              {a.area ? a.area + ' · ' + a.points : L('Tất cả', '全部')}
+            </button>
+          ))}
+        </div>
+      )}
+      {(data?.demoPoints ?? 0) > 0 && canEdit && (
+        <p className="mb-3 rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-[12.5px] text-amber-900">
+          {L('Đang có ' + data!.demoPoints + ' điểm đo DEMO (LS-, ED-, TH-, LH-). Khi nhập điểm từ Excel, bạn tick "Xoá các điểm DEMO" để bỏ chúng.', '当前有 ' + data!.demoPoints + ' 个演示测点。从 Excel 导入测点时勾选“删除演示测点”即可清除。')}
+        </p>
+      )}
       <div className="mb-3 grid grid-cols-2 gap-3 md:grid-cols-4">
         {(data?.byProcess ?? []).map((b) => (
           <button key={b.process} type="button" onClick={() => setProcess(process === b.process ? '' : b.process)}
@@ -326,6 +346,7 @@ export function ProcessThermal() {
 
       <EntryDialog point={entryFor} presetDate={entryDate} onClose={() => setEntryFor(null)} onSaved={() => setReloadKey((k) => k + 1)} />
       <PointDialog target={pointForm} onClose={() => setPointForm(null)} onSaved={() => setReloadKey((k) => k + 1)} />
+      {batchOpen && <ThermalBatchEntry areas={data?.areas ?? []} initialArea={area} onClose={() => setBatchOpen(false)} onSaved={() => setReloadKey((k) => k + 1)} />}
       {importOpen && <PointImportDialog onClose={() => setImportOpen(false)} onDone={() => { setImportOpen(false); setReloadKey((k) => k + 1) }} />}
       <Modal open={viewer !== null} title={L('Ảnh nhiệt', '热像图片')} subtitle={viewer?.caption} size="lg" onClose={() => setViewer(null)}
         footer={
@@ -589,6 +610,7 @@ function PointDialog({ target, onClose, onSaved }: { target: ThermalPointRow | '
 }
 
 type PointPreview = {
+  demoPoints: number
   points: Array<{ rowNo: number; code: string; process: string; component: string; nameVi: string; nameZh: string; equipmentCode: string | null; warnC: number; critC: number; defaultLimits: boolean; exists: boolean }>
   readings: Array<{ rowNo: number; code: string; date: string; tempMax: number }>
   issues: string[]
@@ -603,6 +625,7 @@ function PointImportDialog({ onClose, onDone }: { onClose: () => void; onDone: (
   const [preview, setPreview] = useState<PointPreview | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [removeDemo, setRemoveDemo] = useState(true)
 
   const read = async (f: File) => {
     setFile(f); setPreview(null); setError(null); setBusy(true)
@@ -622,6 +645,7 @@ function PointImportDialog({ onClose, onDone }: { onClose: () => void; onDone: (
     try {
       const fd = new FormData()
       fd.append('file', file)
+      if (preview?.demoPoints && removeDemo) fd.append('removeDemo', 'true')
       const r = await apiUpload<{ created: number; updated: number; readings: number }>('/maintenance/thermal/import/commit', fd)
       notify('success', L('Đã thêm ' + r.created + ' điểm, cập nhật ' + r.updated + ' điểm, nhập ' + r.readings + ' lần đo', '新增 ' + r.created + ' 个测点，更新 ' + r.updated + ' 个，导入 ' + r.readings + ' 条测温记录'))
       onDone()
@@ -654,6 +678,12 @@ function PointImportDialog({ onClose, onDone }: { onClose: () => void; onDone: (
             {L(newCount + ' điểm mới, ' + updCount + ' điểm đã có sẽ cập nhật, ' + preview.readings.length + ' lần đo', newCount + ' 个新测点，' + updCount + ' 个已有测点将更新，' + preview.readings.length + ' 条测温记录')}
             {preview.points.some((p) => p.defaultLimits) && L(' · ' + preview.points.filter((p) => p.defaultLimits).length + ' điểm dùng ngưỡng mặc định theo loại', ' · ' + preview.points.filter((p) => p.defaultLimits).length + ' 个测点使用默认阈值')}
           </p>
+          {preview.demoPoints > 0 && (
+            <label className="flex items-center gap-2 text-[12.5px] text-slate-700">
+              <input type="checkbox" checked={removeDemo} onChange={(e) => setRemoveDemo(e.target.checked)} />
+              {L('Xoá các điểm DEMO (' + preview.demoPoints + ' điểm cùng số đo và ảnh minh hoạ)', '删除演示测点（' + preview.demoPoints + ' 个，含测量记录与示意图片）')}
+            </label>
+          )}
           {preview.issues.length > 0 && (
             <ul className="max-h-32 space-y-0.5 overflow-y-auto rounded border border-amber-200 bg-amber-50 p-2 text-[11.5px] text-amber-900">
               {preview.issues.map((x, i) => <li key={i}>{x}</li>)}

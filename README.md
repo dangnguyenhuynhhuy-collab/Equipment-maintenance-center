@@ -22,8 +22,11 @@ Trang **Kế hoạch thay dầu** hiện các điểm quá hạn, sắp đến h
 
 ### Nhập điểm đo nhiệt hàng loạt
 
-Trang **Ảnh nhiệt theo công đoạn** → **Nhập từ Excel** → **Tải file mẫu**. Sheet "Điểm đo": mỗi dòng một điểm (mã, công đoạn, loại, tên, ngưỡng;
+Trang **Ảnh nhiệt theo công đoạn** → **Nhập điểm từ Excel** → **Tải file mẫu**. Sheet "Điểm đo": mỗi dòng một điểm (mã, công đoạn, khu vực, loại, mã máy, tên, ngưỡng;
 bỏ trống ngưỡng thì lấy mặc định theo loại). Sheet "Kết quả đo" (không bắt buộc): mỗi dòng một lần đo. Mã đã có thì được cập nhật.
+
+Sau khi có điểm cố định theo khu vực, bấm **Nhập kết quả đo**: chọn khu vực (và máy nếu muốn), ngày đo, rồi chỉ gõ nhiệt độ max và gắn ảnh nhiệt
+cho từng điểm, lưu một lần. Khi nhập điểm từ Excel có thể tick **Xoá các điểm DEMO**.
 
 ### Sổ kiểm tra ảnh nhiệt
 

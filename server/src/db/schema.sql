@@ -633,3 +633,7 @@ CREATE TABLE IF NOT EXISTS thermal_plan_items (
   created_at    TIMESTAMPTZ NOT NULL DEFAULT now(),
   updated_at    TIMESTAMPTZ NOT NULL DEFAULT now()
 );
+
+-- fixed points per area: the section (khoa / 科室) and the machine code as written, even when the machine is not in the equipment list
+ALTER TABLE process_thermal_points ADD COLUMN IF NOT EXISTS area TEXT;
+ALTER TABLE process_thermal_points ADD COLUMN IF NOT EXISTS machine_code TEXT;

@@ -92,16 +92,20 @@ async function removeImages(where: string, params: unknown[]): Promise<void> {
 }
 
 /** Latest reading of every active point with its level, change and image count. */
-export async function buildThermalOverview(filter: { process?: string } = {}) {
+export async function buildThermalOverview(filter: { process?: string; area?: string } = {}) {
   const params: unknown[] = []
   let where = 'p.is_active = TRUE'
   if (filter.process) {
     params.push(filter.process)
     where += ' AND p.process = $' + params.length
   }
+  if (filter.area) {
+    params.push(filter.area)
+    where += ' AND p.area = $' + params.length
+  }
   const rows = await db.query(
     [
-      'SELECT p.id, p.code, p.process, p.component, p.name_vi, p.name_zh, p.warn_c, p.crit_c, p.notes,',
+      'SELECT p.id, p.code, p.process, p.component, p.name_vi, p.name_zh, p.warn_c, p.crit_c, p.notes, p.area, p.machine_code,',
       '  e.code AS equipment_code, e.name_vi AS equipment_vi, e.name_zh AS equipment_zh, p.equipment_id,',
       '  cur.id AS cur_id, cur.measured_date AS cur_date, cur.temp_max AS cur_temp, cur.temp_ambient AS cur_ambient,',
       '  prev.measured_date AS prev_date, prev.temp_max AS prev_temp,',
@@ -133,6 +137,8 @@ export async function buildThermalOverview(filter: { process?: string } = {}) {
       warnC: warn,
       critC: crit,
       notes: r.notes ? String(r.notes) : null,
+      area: r.area ? String(r.area) : null,
+      machineCode: r.machine_code ? String(r.machine_code) : r.equipment_code ? String(r.equipment_code) : null,
       equipmentId: num(r.equipment_id),
       equipmentCode: r.equipment_code ? String(r.equipment_code) : null,
       equipmentVi: r.equipment_vi ? String(r.equipment_vi) : null,
@@ -183,14 +189,16 @@ export async function buildThermalOverview(filter: { process?: string } = {}) {
   }
 }
 
-const overviewQuery = z.object({ process: z.enum(PROCESSES).optional() })
+const overviewQuery = z.object({ process: z.enum(PROCESSES).optional(), area: z.string().max(120).optional() })
 
 router.get(
   '/thermal/overview',
   requirePermission(PERMISSIONS.MAINTENANCE_VIEW),
   asyncHandler(async (req, res) => {
     const q = overviewQuery.parse(req.query)
-    res.json(await buildThermalOverview(q))
+    const areas = await db.query("SELECT area, COUNT(*)::int AS points FROM process_thermal_points WHERE is_active = TRUE AND area IS NOT NULL AND area <> '' GROUP BY area ORDER BY area")
+    const demo = await db.query('SELECT COUNT(*)::int AS c FROM process_thermal_points WHERE is_demo = TRUE AND is_active = TRUE')
+    res.json({ ...(await buildThermalOverview(q)), areas: areas.map((a) => ({ area: String(a.area), points: Number(a.points) })), demoPoints: Number(demo[0].c) })
   })
 )
 
@@ -341,7 +349,9 @@ router.post(
     }
     const orphan = p.readings.filter((r) => !inFile.has(r.code) && !known.has(r.code))
     for (const r of orphan) issues.push('Kết quả dòng ' + r.rowNo + ': chưa có điểm đo mã ' + r.code + ', bỏ qua / 测点不存在，跳过')
+    const demo = await db.query('SELECT COUNT(*)::int AS c FROM process_thermal_points WHERE is_demo = TRUE')
     res.json({
+      demoPoints: Number(demo[0].c),
       points: p.points.map((x) => ({ ...x, exists: known.has(x.code), equipmentFound: x.equipmentCode ? eq.has(x.equipmentCode) : null })),
       readings: p.readings.filter((r) => inFile.has(r.code) || known.has(r.code)),
       issues
@@ -356,7 +366,17 @@ router.post(
   asyncHandler(async (req, res) => {
     const p = await readPointFile(req.file)
     const userId = req.user!.id
-    const out = { created: 0, updated: 0, readings: 0, skipped: 0 }
+    const removeDemo = String((req.body as { removeDemo?: unknown } | undefined)?.removeDemo ?? '') === 'true'
+    const out = { created: 0, updated: 0, readings: 0, skipped: 0, removedDemo: 0 }
+    if (removeDemo) {
+      const demo = await db.query('SELECT id FROM process_thermal_points WHERE is_demo = TRUE')
+      if (demo.length) {
+        const ids = demo.map((d) => Number(d.id))
+        await removeImages('entity_id IN (SELECT id FROM process_thermal_readings WHERE point_id = ANY($2::int[]))', [ids])
+        await db.query('DELETE FROM process_thermal_points WHERE id = ANY($1::int[])', [ids])
+        out.removedDemo = ids.length
+      }
+    }
     await db.transaction(async (tx) => {
       const ids = new Map<string, number>()
       for (const x of p.points) {
@@ -365,15 +385,15 @@ router.post(
         const old = await tx.query('SELECT id FROM process_thermal_points WHERE code = $1', [x.code])
         if (old.length) {
           await tx.query(
-            'UPDATE process_thermal_points SET process=$2, component=$3, name_vi=$4, name_zh=$5, equipment_id=COALESCE($6, equipment_id), warn_c=$7, crit_c=$8, notes=COALESCE($9, notes), is_active=TRUE, updated_at=now() WHERE id=$1',
-            [Number(old[0].id), x.process, x.component, x.nameVi, x.nameZh, equipmentId, x.warnC, x.critC, x.notes]
+            'UPDATE process_thermal_points SET process=$2, component=$3, name_vi=$4, name_zh=$5, equipment_id=COALESCE($6, equipment_id), warn_c=$7, crit_c=$8, notes=COALESCE($9, notes), area=COALESCE($10, area), machine_code=COALESCE($11, machine_code), is_active=TRUE, is_demo=FALSE, updated_at=now() WHERE id=$1',
+            [Number(old[0].id), x.process, x.component, x.nameVi, x.nameZh, equipmentId, x.warnC, x.critC, x.notes, x.area, x.equipmentCode]
           )
           ids.set(x.code, Number(old[0].id))
           out.updated++
         } else {
           const rows = await tx.query(
-            'INSERT INTO process_thermal_points (code, process, component, name_vi, name_zh, equipment_id, warn_c, crit_c, notes) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING id',
-            [x.code, x.process, x.component, x.nameVi, x.nameZh, equipmentId, x.warnC, x.critC, x.notes]
+            'INSERT INTO process_thermal_points (code, process, component, name_vi, name_zh, equipment_id, warn_c, crit_c, notes, area, machine_code) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) RETURNING id',
+            [x.code, x.process, x.component, x.nameVi, x.nameZh, equipmentId, x.warnC, x.critC, x.notes, x.area, x.equipmentCode]
           )
           ids.set(x.code, Number(rows[0].id))
           out.created++

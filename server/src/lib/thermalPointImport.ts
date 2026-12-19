@@ -27,6 +27,7 @@ export type PointRow = {
   nameVi: string
   nameZh: string
   equipmentCode: string | null
+  area: string | null
   warnC: number
   critC: number
   notes: string | null
@@ -111,6 +112,7 @@ function findHeader(ws: ExcelJS.Worksheet, rules: Array<[string, RegExp]>, need:
 const POINT_RULES: Array<[string, RegExp]> = [
   ['code', /ma diem|测点编号|测温点编号|point code|^ma$/],
   ['process', /cong doan|工序|process/],
+  ['area', /khu vuc|区域|^khoa|科室|area/],
   ['component', /loai diem|loai|类型|部位类型|component/],
   ['equipment', /thiet bi|设备|equipment/],
   ['nameZh', /tieng trung|中文|名称.*中|zh/],
@@ -170,7 +172,9 @@ export async function parseThermalPointWorkbook(buffer: Buffer): Promise<PointIm
         seen.add(code)
         points.push({
           rowNo: r, code, process, component, nameVi: nameVi.slice(0, 200), nameZh: nameZh.slice(0, 200),
-          equipmentCode: text(g(row, 'equipment')).toUpperCase() || null, warnC: warn, critC: crit,
+          equipmentCode: text(g(row, 'equipment')).toUpperCase() || null,
+          area: (text(g(row, 'area')) || (text(g(row, 'notes')).match(/^(?:TBR|PCR)?\s*设备[一二三四五六七八九十]科/)?.[0] ?? '')).slice(0, 120) || null,
+          warnC: warn, critC: crit,
           notes: text(g(row, 'notes')).slice(0, 500) || null, defaultLimits
         })
       }
@@ -212,15 +216,15 @@ export async function buildThermalPointTemplate(): Promise<Buffer> {
     ws.views = [{ state: 'frozen', ySplit: 1 }]
   }
   const pts = wb.addWorksheet('Điểm đo 测温点')
-  head(pts, ['Mã điểm 测点编号', 'Công đoạn 工序', 'Loại điểm 类型', 'Mã thiết bị 设备编号', 'Tên điểm (tiếng Việt) 名称（越文）', 'Tên điểm (tiếng Trung) 名称（中文）', 'Ngưỡng cảnh báo °C 警告', 'Ngưỡng nguy hiểm °C 危险', 'Ghi chú 备注'],
-    [14, 18, 22, 16, 36, 28, 14, 14, 30])
-  pts.addRow(['VD-01', PROCESS_LABEL.MIXING, COMPONENT_LABEL.ELECTRICAL, '', 'Tủ điện máy ví dụ, đầu nối nguồn', '示例设备电柜电源接线', 70, 90, 'Dòng ví dụ, xoá trước khi nhập'])
-  pts.addRow(['VD-02', PROCESS_LABEL.CURING, COMPONENT_LABEL.GEARBOX, '', 'Hộp giảm tốc máy ví dụ', '示例设备减速机', '', '', 'Bỏ trống ngưỡng thì lấy ngưỡng mặc định theo loại'])
+  head(pts, ['Mã điểm 测点编号', 'Công đoạn 工序', 'Khu vực 区域', 'Loại điểm 类型', 'Mã thiết bị 设备编号', 'Tên điểm (tiếng Việt) 名称（越文）', 'Tên điểm (tiếng Trung) 名称（中文）', 'Ngưỡng cảnh báo °C 警告', 'Ngưỡng nguy hiểm °C 危险', 'Ghi chú 备注'],
+    [14, 18, 18, 22, 16, 36, 28, 14, 14, 30])
+  pts.addRow(['VD-01', PROCESS_LABEL.MIXING, 'Khu vực A', COMPONENT_LABEL.ELECTRICAL, '', 'Tủ điện máy ví dụ, đầu nối nguồn', '示例设备电柜电源接线', 70, 90, 'Dòng ví dụ, xoá trước khi nhập'])
+  pts.addRow(['VD-02', PROCESS_LABEL.CURING, 'Khu vực B', COMPONENT_LABEL.GEARBOX, '', 'Hộp giảm tốc máy ví dụ', '示例设备减速机', '', '', 'Bỏ trống ngưỡng thì lấy ngưỡng mặc định theo loại'])
   const procList = '"' + Object.values(PROCESS_LABEL).join(',') + '"'
   const compList = '"' + Object.values(COMPONENT_LABEL).join(',') + '"'
   for (let r = 2; r <= 1000; r++) {
     pts.getCell(r, 2).dataValidation = { type: 'list', allowBlank: true, formulae: [procList] }
-    pts.getCell(r, 3).dataValidation = { type: 'list', allowBlank: true, formulae: [compList] }
+    pts.getCell(r, 4).dataValidation = { type: 'list', allowBlank: true, formulae: [compList] }
   }
   const rd = wb.addWorksheet('Kết quả đo 测温记录')
   head(rd, ['Mã điểm 测点编号', 'Ngày đo 测量日期', 'Nhiệt độ max °C 最高温度', 'Nhiệt độ môi trường °C 环境温度', 'Ghi chú 备注'], [14, 14, 16, 18, 36])
@@ -232,6 +236,7 @@ export async function buildThermalPointTemplate(): Promise<Buffer> {
     'Sheet "Điểm đo": mỗi dòng một điểm đo. Mã điểm đã có trong app sẽ được cập nhật tên, công đoạn, loại và ngưỡng.',
     'Công đoạn: Luyện su, Ép đùn, Thành hình, Lưu hóa (hoặc 密炼, 压出, 成型, 硫化).',
     'Loại điểm: Đấu nối điện, Thân động cơ, Hộp giảm tốc, Ổ trục, Thủy lực, Khác. Bỏ trống ngưỡng thì app lấy ngưỡng mặc định theo loại.',
+    'Khu vực: nhóm điểm đo khi nhập kết quả hằng tuần (vd một khoa hay một xưởng).',
     'Mã thiết bị: không bắt buộc; nếu trùng mã thiết bị trong Danh mục thiết bị thì app tự liên kết.',
     'Sheet "Kết quả đo": mỗi dòng một lần đo của một điểm trong một ngày. Đo lại cùng ngày thì app cập nhật số mới.',
     'Ảnh nhiệt vẫn đính kèm trong app ở từng lần đo.',
