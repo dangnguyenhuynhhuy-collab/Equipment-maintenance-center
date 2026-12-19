@@ -19,7 +19,6 @@ import { Thermal } from './pages/Thermal'
 import { Admin } from './pages/Admin'
 import { Reports } from './pages/Reports'
 import { ProcessThermal } from './pages/ProcessThermal'
-import { Breakdowns } from './pages/Breakdowns'
 import { OilImport } from './pages/OilImport'
 import { OilPlan } from './pages/OilPlan'
 import { ThermalLog } from './pages/ThermalLog'
@@ -87,7 +86,6 @@ export default function App() {
         <Route path="/condition" element={<PermissionRoute path="/condition"><Condition /></PermissionRoute>} />
         <Route path="/reports" element={<PermissionRoute path="/reports"><Reports /></PermissionRoute>} />
         <Route path="/process-thermal" element={<PermissionRoute path="/process-thermal"><ProcessThermal /></PermissionRoute>} />
-        <Route path="/breakdowns" element={<PermissionRoute path="/breakdowns"><Breakdowns /></PermissionRoute>} />
         <Route path="/oil-import" element={<PermissionRoute path="/oil-import"><OilImport /></PermissionRoute>} />
         <Route path="/thermal-log" element={<PermissionRoute path="/thermal-log"><ThermalLog /></PermissionRoute>} />
         <Route path="/oil-plan" element={<PermissionRoute path="/oil-plan"><OilPlan /></PermissionRoute>} />

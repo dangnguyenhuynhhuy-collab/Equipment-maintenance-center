@@ -32,7 +32,6 @@ export const MODULES: ModuleDef[] = [
   { path: '/dashboard', labelKey: 'nav.dashboard', group: 'overview', icon: IconDashboard, permission: 'dashboard.view', phase: 1, implemented: true },
   { path: '/process-thermal', labelKey: 'nav.processThermal', group: 'maintenance', icon: IconThermal, permission: 'maintenance.view', phase: 5, implemented: true },
   { path: '/thermal-log', labelKey: 'nav.thermalLog', group: 'maintenance', icon: IconThermal, permission: 'maintenance.view', phase: 5, implemented: true },
-  { path: '/breakdowns', labelKey: 'nav.breakdowns', group: 'maintenance', icon: IconWarning, permission: 'maintenance.view', phase: 5, implemented: true },
   { path: '/maintenance-report', labelKey: 'nav.maintenanceReport', group: 'maintenance', icon: IconReport, permission: 'maintenance.view', phase: 5, implemented: true },
   { path: '/oil-master', labelKey: 'nav.oilMaster', group: 'master', icon: IconOil, permission: 'oil_master.view', phase: 2, implemented: true },
   { path: '/equipment', labelKey: 'nav.equipment', group: 'master', icon: IconEquipment, permission: 'equipment.view', phase: 2, implemented: true },

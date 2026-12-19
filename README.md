@@ -12,13 +12,6 @@ Hệ thống quản lý bảo trì thiết bị cho nhà máy sản xuất lốp
 2. Bấm đúp `chay-app.bat` mỗi khi dùng: app mở ở http://localhost:5173, không cần mạng.
 
 
-### Nhập sự cố hàng loạt từ file MTTR/MTBF
-
-Trang **Sự cố & MTTR / MTBF** → **Nhập từ Excel**: chọn file .xlsx hằng tháng của các khoa (mỗi sheet một khoa, có bảng
-Ngày tháng / Tên thiết bị / Vị trí sự cố / Sự cố / Biện pháp / Thời gian bắt đầu / kết thúc / số phút). App đọc cột theo tên tiêu đề,
-tự sửa ngày bị Excel đảo ngày–tháng, lấy số phút trong file, và lấy giờ máy chạy kế hoạch ở sheet tổng hợp để tính MTBF như báo cáo.
-Xem trước rồi mới lưu; nhập lại cùng file thì các dòng đã có được bỏ qua.
-
 ### Nhập file kiểm dầu và kế hoạch thay dầu
 
 Trang **Nhập file kiểm dầu**: chọn một hoặc nhiều file .xlsx cùng lúc. App nhận ba kiểu file theo tiêu đề cột:
@@ -44,19 +37,17 @@ Trang hiện 52 ô tuần theo màu, ảnh của tuần, danh sách lỗi chưa 
 | Module | Đường dẫn | Nội dung |
 |---|---|---|
 | Ảnh nhiệt công đoạn / 工序红外热像 | `/process-thermal` | Điểm đo theo 4 công đoạn **luyện su, ép đùn, thành hình, lưu hóa** (密炼、挤出、成型、硫化); loại điểm: đấu nối điện, thân động cơ, hộp giảm tốc, ổ trục, thủy lực; ngưỡng cảnh báo / nguy hiểm riêng từng điểm; biểu đồ xu hướng; **tối đa 6 ảnh nhiệt JPG/PNG mỗi lần đo**, xem lớn, xóa |
-| Sự cố & MTTR / MTBF / 故障与 MTTR、MTBF | `/breakdowns` | Ghi nhận dừng máy, nguyên nhân, xử lý (song ngữ); KPI 6 tháng |
-| Báo cáo bảo trì tháng / 设备保全月报 | `/maintenance-report` | Tự tổng hợp ảnh nhiệt (kèm ảnh), rung động cấp C/D, sự cố, KPI, kế hoạch tháng tới kèm đề xuất xử lý; chế độ **song ngữ / tiếng Việt / tiếng Trung**; sao chép văn bản, **xuất Excel** |
+| Báo cáo bảo trì tháng / 设备保全月报 | `/maintenance-report` | Tự tổng hợp ảnh nhiệt (kèm ảnh), rung động cấp C/D, kế hoạch tháng tới kèm đề xuất xử lý; chế độ **song ngữ / tiếng Việt / tiếng Trung**; sao chép văn bản, **xuất Excel** |
 | Dashboard | `/dashboard` | Khối tóm tắt bảo trì ở đầu trang |
 
 Các module sẵn có của khung (dầu bôi trơn, rung động, ảnh nhiệt hộp số / trạm thủy lực, tình trạng hộp số, bất thường, báo cáo) được giữ nguyên.
 
-**Cách tính KPI:** MTTR = tổng giờ sửa của sự cố đã xử lý xong / số sự cố đó; MTBF = (số thiết bị đang chạy × giờ trong tháng − giờ dừng) / số sự cố.
 
-**Dữ liệu DEMO:** 13 điểm ảnh nhiệt (ảnh minh họa do hệ thống vẽ, đánh dấu DEMO), 8 tuần số đo, sự cố 6 tháng (`server/src/db/seedMaintenance.ts`). Tất cả dòng DEMO có `is_demo = TRUE`.
+**Dữ liệu DEMO:** 13 điểm ảnh nhiệt (ảnh minh họa do hệ thống vẽ, đánh dấu DEMO), 8 tuần số đo (`server/src/db/seedMaintenance.ts`). Tất cả dòng DEMO có `is_demo = TRUE`.
 
 **Quyền:** `maintenance.view` (mọi vai trò), `maintenance.edit` (Quản trị, Kỹ sư RCL); xuất Excel dùng `report.export`.
 
-**API:** `/api/maintenance/thermal/*`, `/api/maintenance/breakdowns`, `/api/maintenance/kpi`, `/api/maintenance/report/monthly(.xlsx)`.
+**API:** `/api/maintenance/thermal/*`, `/api/maintenance/report/monthly(.xlsx)`.
 
 ---
 

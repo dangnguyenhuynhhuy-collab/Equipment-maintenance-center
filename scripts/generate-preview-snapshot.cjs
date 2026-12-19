@@ -195,10 +195,7 @@ const writeJson = (name, data) => {
     for (const r of (detail && detail.readings) || []) for (const img of r.images || []) imageIds.add(img.id)
   }
   await save('/api/maintenance/equipment-options', 'mt-equipment-options.json', 'maintenance/equipment-options')
-  await save('/api/maintenance/kpi?months=2', 'mt-kpi-2.json', 'maintenance/kpi?months=2')
   for (const m of months) {
-    await save('/api/maintenance/breakdowns?month=' + m, 'mt-breakdowns-' + m + '.json', 'maintenance/breakdowns?month=' + m)
-    await save('/api/maintenance/kpi?month=' + m + '&months=6', 'mt-kpi-' + m + '.json', 'maintenance/kpi?month=' + m + '&months=6')
     const rep = await save('/api/maintenance/report/monthly?month=' + m, 'mt-report-' + m + '.json', 'maintenance/report/monthly?month=' + m)
     for (const t of (rep && rep.thermal) || []) if (t.imageId) imageIds.add(t.imageId)
   }

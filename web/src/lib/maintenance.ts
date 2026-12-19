@@ -1,5 +1,5 @@
 import { DEMO_MODE } from './demo'
-/** Types and labels of the maintenance modules / 设备保全模块 (thermal per process, breakdowns, monthly report). */
+/** Types and labels of the maintenance modules / 设备保全模块 (thermal per process, monthly report). */
 
 export type Level = 'OK' | 'WARN' | 'CRIT'
 export type Bi = { vi: string; zh: string }
@@ -80,71 +80,6 @@ export type ThermalReadingRow = {
 
 export type EquipmentOption = { id: number; code: string; nameVi: string; nameZh: string }
 
-export type BreakdownRow = {
-  id: number
-  code: string
-  equipmentId: number | null
-  equipmentCode: string
-  equipmentVi: string
-  equipmentZh: string
-  location: string | null
-  section: string | null
-  note: string | null
-  imported: boolean
-  startedAt: string
-  endedAt: string | null
-  repairHours: number | null
-  causeVi: string
-  causeZh: string | null
-  actionVi: string | null
-  actionZh: string | null
-}
-
-/** mttr in minutes, mtbf in hours */
-export type KpiMonth = { month: string; breakdowns: number; repairHours: number; mttr: number | null; mtbf: number | null; mtbfBasis?: 'runtime' | 'equipment' }
-
-export type SectionStat = {
-  section: string
-  breakdowns: number
-  minutes: number
-  mttr: number | null
-  runtimeHours: number | null
-  mtbf: number | null
-  reportedCount: number | null
-  reportedMinutes: number | null
-}
-
-export type ImportPreviewRow = {
-  sheet: string
-  rowNo: number
-  section: string
-  date: string
-  startedAt: string
-  endedAt: string | null
-  minutes: number | null
-  assetCode: string | null
-  assetName: string | null
-  location: string | null
-  causeVi: string
-  causeZh: string | null
-  actionVi: string | null
-  actionZh: string | null
-  note: string | null
-  importKey: string
-  issues: string[]
-  alreadyImported: boolean
-}
-
-export type ImportPreview = {
-  month: string
-  sheets: { name: string; rows: number; skipped: number; headerFound: boolean }[]
-  rows: ImportPreviewRow[]
-  runtime: { month: string; section: string; runtimeHours: number; reportedCount: number | null; reportedMinutes: number | null }[]
-  matchedEquipment: number
-  distinctMachines: number
-  demoBreakdowns: number
-}
-export type KpiResponse = { equipmentCount: number; months: KpiMonth[]; sources: string[] }
 
 export type MonthlyReport = {
   month: string
@@ -157,10 +92,6 @@ export type MonthlyReport = {
     vibrationMeasured: number
     vibrationC: number
     vibrationD: number
-    breakdowns: number
-    repairHours: number
-    mttr: number | null
-    mtbf: number | null
   }
   byProcess: Array<{ process: string; vi: string; zh: string; points: number; measured: number; warn: number; crit: number }>
   thermal: Array<{
@@ -181,9 +112,6 @@ export type MonthlyReport = {
     actionZh: string | null
   }>
   vibration: Array<{ machineCode: string; machineVi: string; machineZh: string; position: string; date: string | null; max: number | null; grade: string | null; changePct: number | null; actionVi: string; actionZh: string }>
-  breakdowns: BreakdownRow[]
-  sections: SectionStat[]
-  kpi: KpiMonth[]
   plan: Bi[]
   sources: string[]
 }

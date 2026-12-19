@@ -3,25 +3,22 @@ import { Link } from 'react-router-dom'
 import { api } from '../lib/api'
 import { useI18n } from '../i18n'
 import { useAuth } from '../lib/auth'
-import { PROCESS_LABEL, fmt, type KpiResponse, type ThermalOverview } from '../lib/maintenance'
+import { PROCESS_LABEL, type ThermalOverview } from '../lib/maintenance'
 
-/** Maintenance summary at the top of the dashboard: thermal alarms per process and this month's breakdowns. */
+/** Maintenance summary at the top of the dashboard: thermal alarms per process. */
 export function MaintenancePanel() {
   const { language } = useI18n()
   const L = (vi: string, zh: string) => (language === 'zh' ? zh : vi)
   const { can } = useAuth()
   const allowed = can('maintenance.view')
   const [thermal, setThermal] = useState<ThermalOverview | null>(null)
-  const [kpi, setKpi] = useState<KpiResponse | null>(null)
 
   useEffect(() => {
     if (!allowed) return
     api<ThermalOverview>('/maintenance/thermal/overview').then(setThermal).catch(() => setThermal(null))
-    api<KpiResponse>('/maintenance/kpi?months=2').then(setKpi).catch(() => setKpi(null))
   }, [allowed])
 
-  if (!allowed || (!thermal && !kpi)) return null
-  const cur = kpi?.months[kpi.months.length - 1]
+  if (!allowed || !thermal) return null
   const alarms = thermal ? thermal.summary.crit + thermal.summary.warn : 0
 
   return (
@@ -37,7 +34,7 @@ export function MaintenancePanel() {
           <Link to="/maintenance-report" className="text-navy-700 hover:underline">{L('Báo cáo tháng', '月报')} →</Link>
         </span>
       </div>
-      <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
+      <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-4">
         {(thermal?.byProcess ?? []).map((b) => (
           <Link key={b.process} to="/process-thermal" className="rounded-lg border border-slate-200 p-3 hover:shadow-sm">
             <p className="text-xs text-slate-500">{L(PROCESS_LABEL[b.process].vi, PROCESS_LABEL[b.process].zh)}</p>
@@ -48,18 +45,6 @@ export function MaintenancePanel() {
             </p>
           </Link>
         ))}
-        {cur && (
-          <Link to="/breakdowns" className="rounded-lg border border-slate-200 p-3 hover:shadow-sm">
-            <p className="text-xs text-slate-500">{L('Sự cố tháng này', '本月故障')}</p>
-            <p className="mt-1 text-sm font-semibold text-navy-900">{cur.breakdowns} · {fmt(cur.repairHours)} h</p>
-          </Link>
-        )}
-        {cur && (
-          <Link to="/breakdowns" className="rounded-lg border border-slate-200 p-3 hover:shadow-sm">
-            <p className="text-xs text-slate-500">MTTR / MTBF</p>
-            <p className="mt-1 text-sm font-semibold text-navy-900">{cur.mttr === null ? '—' : fmt(cur.mttr) + ' min'} / {cur.mtbf === null ? '—' : cur.mtbf.toLocaleString() + ' h'}</p>
-          </Link>
-        )}
       </div>
     </section>
   )

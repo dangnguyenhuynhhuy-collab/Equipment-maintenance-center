@@ -34,7 +34,6 @@ export const DICT = {
   'nav.admin': { vi: 'Quản trị hệ thống', zh: '系统管理' },
   'nav.processThermal': { vi: 'Ảnh nhiệt công đoạn', zh: '工序红外热像' },
   'nav.thermalLog': { vi: 'Sổ kiểm tra ảnh nhiệt', zh: '热成像检测记录' },
-  'nav.breakdowns': { vi: 'Sự cố & MTTR / MTBF', zh: '故障与 MTTR / MTBF' },
   'nav.maintenanceReport': { vi: 'Báo cáo bảo trì tháng', zh: '设备保全月报' },
 
   'action.login': { vi: 'Đăng nhập', zh: '登录' },
