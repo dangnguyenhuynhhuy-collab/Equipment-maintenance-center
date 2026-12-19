@@ -159,6 +159,47 @@ const writeJson = (name, data) => {
     ['/api/master-data/import/template/test_plan', 'oac-template-test-plan.xlsx', 'master-data/import/template/test_plan'],
     ['/api/master-data/import/template/result', 'oac-template-result.xlsx', 'master-data/import/template/result']
   ]
+
+  // ---- Equipment maintenance modules / 设备保全模块 ----
+  const today = new Date()
+  const ym = (d) => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0')
+  const months = []
+  for (let i = 0; i < 6; i++) months.push(ym(new Date(today.getFullYear(), today.getMonth() - i, 1)))
+  const save = async (url, name, key) => {
+    const res = await call('GET', url)
+    if (res.status !== 200) { console.log('  SKIP', url, res.status); return null }
+    writeJson(name, res.data)
+    routes[key] = 'demo/' + name
+    return res.data
+  }
+  const overview = await save('/api/maintenance/thermal/overview', 'mt-thermal-overview.json', 'maintenance/thermal/overview')
+  for (const pr of ['MIXING', 'EXTRUSION', 'BUILDING', 'CURING']) {
+    await save('/api/maintenance/thermal/overview?process=' + pr, 'mt-thermal-overview-' + pr + '.json', 'maintenance/thermal/overview?process=' + pr)
+  }
+  const imageIds = new Set()
+  for (const p of (overview && overview.points) || []) {
+    if (p.latest && p.latest.imageId) imageIds.add(p.latest.imageId)
+    const detail = await save('/api/maintenance/thermal/points/' + p.id, 'mt-thermal-point-' + p.id + '.json', 'maintenance/thermal/points/' + p.id)
+    for (const r of (detail && detail.readings) || []) for (const img of r.images || []) imageIds.add(img.id)
+  }
+  await save('/api/maintenance/equipment-options', 'mt-equipment-options.json', 'maintenance/equipment-options')
+  await save('/api/maintenance/kpi?months=2', 'mt-kpi-2.json', 'maintenance/kpi?months=2')
+  for (const m of months) {
+    await save('/api/maintenance/breakdowns?month=' + m, 'mt-breakdowns-' + m + '.json', 'maintenance/breakdowns?month=' + m)
+    await save('/api/maintenance/kpi?month=' + m + '&months=6', 'mt-kpi-' + m + '.json', 'maintenance/kpi?month=' + m + '&months=6')
+    const rep = await save('/api/maintenance/report/monthly?month=' + m, 'mt-report-' + m + '.json', 'maintenance/report/monthly?month=' + m)
+    for (const t of (rep && rep.thermal) || []) if (t.imageId) imageIds.add(t.imageId)
+  }
+  fs.mkdirSync(path.join(OUT, 'images'), { recursive: true })
+  for (const id of imageIds) {
+    const res = await call('GET', '/api/maintenance/thermal/images/' + id)
+    if (res.status === 200 && res.buffer) fs.writeFileSync(path.join(OUT, 'images', id + '.png'), res.buffer)
+  }
+  console.log('  saved', imageIds.size, 'thermal images')
+  for (const lang of ['bi', 'vi', 'zh']) {
+    downloads.push(['/api/maintenance/report/monthly.xlsx?month=' + months[0] + '&lang=' + lang, 'bao-cao-bao-tri-' + months[0] + '-' + lang + '.xlsx', 'maintenance/report/monthly.xlsx?month=' + months[0] + '&lang=' + lang])
+  }
+
   fs.mkdirSync(path.join(OUT, 'downloads'), { recursive: true })
   for (const [url, name, key] of downloads) {
     const res = await call('GET', url)
@@ -176,7 +217,7 @@ const writeJson = (name, data) => {
     JSON.stringify(
       {
         generatedAt: new Date().toISOString(),
-        source: 'OIL ANALYSIS CENTER - live PostgreSQL (PGlite) snapshot',
+        source: 'EQUIPMENT MAINTENANCE CENTER - live PostgreSQL (PGlite) snapshot',
         notice:
           'DEMO DATA snapshot for read-only preview. Chinese/Vietnamese production data is not included.',
         routes

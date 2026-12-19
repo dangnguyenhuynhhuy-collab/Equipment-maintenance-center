@@ -1,3 +1,4 @@
+import { DEMO_MODE } from './demo'
 /** Types and labels of the maintenance modules / 设备保全模块 (thermal per process, breakdowns, monthly report). */
 
 export type Level = 'OK' | 'WARN' | 'CRIT'
@@ -139,7 +140,8 @@ export type MonthlyReport = {
   sources: string[]
 }
 
-export const thermalImageUrl = (id: number) => '/api/maintenance/thermal/images/' + id
+export const thermalImageUrl = (id: number) =>
+  DEMO_MODE ? new URL('demo/images/' + id + '.png', document.baseURI).toString() : '/api/maintenance/thermal/images/' + id
 
 export const levelOf = (temp: number | null, warn: number, crit: number): Level | null =>
   temp === null || Number.isNaN(temp) ? null : temp >= crit ? 'CRIT' : temp >= warn ? 'WARN' : 'OK'
