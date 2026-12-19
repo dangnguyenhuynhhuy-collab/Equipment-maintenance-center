@@ -1,5 +1,6 @@
 @echo off
 REM Cai dat Equipment Maintenance Center lan dau (can mang internet).
+REM Moi phan (goc, server, web) cai rieng, khong tao lien ket thu muc.
 cd /d "%~dp0"
 where node >nul 2>nul
 if errorlevel 1 (
@@ -8,15 +9,22 @@ if errorlevel 1 (
   pause
   exit /b 1
 )
-if exist node_modules (
-  echo Xoa ban cai do dang lan truoc...
-  rmdir /s /q node_modules
+for %%D in (node_modules server\node_modules web\node_modules) do (
+  if exist "%%D" (
+    echo Xoa ban cai do dang lan truoc: %%D
+    rmdir /s /q "%%D"
+  )
 )
-echo [1/2] Dang tai thu vien, mat vai phut...
+echo [1/4] Cai cong cu chay app...
 call npm install --no-audit --no-fund --loglevel=error
-if not exist "node_modules\.bin\tsx.cmd" goto loicai
-if not exist "node_modules\@oac\web" goto loicai
-echo [2/2] Dang tao co so du lieu...
+echo [2/4] Cai phan server, mat vai phut...
+call npm install --prefix server --no-audit --no-fund --loglevel=error
+echo [3/4] Cai phan giao dien, mat vai phut...
+call npm install --prefix web --no-audit --no-fund --loglevel=error
+if not exist "node_modules\.bin\concurrently.cmd" goto loicai
+if not exist "server\node_modules\.bin\tsx.cmd" goto loicai
+if not exist "web\node_modules\.bin\vite.cmd" goto loicai
+echo [4/4] Dang tao co so du lieu...
 call npm run db:setup
 if errorlevel 1 goto loi
 echo.
@@ -25,10 +33,8 @@ pause
 exit /b 0
 :loicai
 echo.
-echo Windows chan viec cai thu vien (EPERM). Cach sua:
-echo  1. Chep ca thu muc nay sang o D, vi du D:\AI-WORKSTATION\equipment-maintenance-center
-echo     (thu muc Downloads hay bi phan mem diet virus chan).
-echo  2. Chuot phai vao cai-dat.bat, chon "Run as administrator".
+echo Cai thu vien chua xong. Kiem tra mang internet roi chay lai file nay.
+echo Neu van loi, hay chup man hinh cua so nay gui cho Claude.
 pause
 exit /b 1
 :loi

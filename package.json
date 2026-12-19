@@ -3,20 +3,18 @@
   "version": "1.0.0",
   "private": true,
   "description": "EQUIPMENT MAINTENANCE CENTER - Equipment maintenance management system for tire manufacturing plants (built on the OIL ANALYSIS CENTER framework)",
-  "workspaces": [
-    "server",
-    "web"
-  ],
   "scripts": {
-    "setup": "npm install && npm run db:setup && npm run dev",
-    "db:migrate": "npm run migrate -w @oac/server",
-    "db:seed": "npm run seed -w @oac/server",
-    "db:setup": "npm run migrate -w @oac/server && npm run seed -w @oac/server",
-    "db:reset": "npm run reset -w @oac/server",
-    "dev": "concurrently -n SERVER,WEB -c blue,magenta \"npm run dev -w @oac/server\" \"npm run dev -w @oac/web\"",
-    "build": "npm run build -w @oac/server && npm run build -w @oac/web",
-    "start": "npm run start -w @oac/server",
-    "typecheck": "npm run typecheck -w @oac/server && npm run typecheck -w @oac/web"
+    "install:all": "npm install && npm install --prefix server && npm install --prefix web",
+    "setup": "npm run install:all && npm run db:setup && npm run dev",
+    "db:migrate": "npm --prefix server run migrate",
+    "db:seed": "npm --prefix server run seed",
+    "db:setup": "npm --prefix server run migrate && npm --prefix server run seed",
+    "db:reset": "npm --prefix server run reset",
+    "backup": "npm --prefix server run backup",
+    "dev": "concurrently -n SERVER,WEB -c blue,magenta \"npm --prefix server run dev\" \"npm --prefix web run dev\"",
+    "build": "npm --prefix server run build && npm --prefix web run build",
+    "start": "npm --prefix server run start",
+    "typecheck": "npm --prefix server run typecheck && npm --prefix web run typecheck"
   },
   "devDependencies": {
     "concurrently": "^9.1.0"

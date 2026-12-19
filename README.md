@@ -74,7 +74,7 @@ bản cài đặt dùng PGlite không cần package này.
 
 ```
 oil-analysis-center/
-├── package.json                  # npm workspaces (server + web)
+├── package.json                  # lệnh chung; server và web cài riêng (install:all)
 ├── Dockerfile                    # build production (server + SPA)
 ├── docker-compose.yml            # PostgreSQL + ứng dụng + Caddy (tuỳ chọn)
 ├── .env.example                  # mẫu cấu hình môi trường
@@ -132,7 +132,7 @@ oil-analysis-center/
 
 ```
 cd oil-analysis-center
-npm install
+npm run install:all          # cài riêng gốc, server và web (không tạo liên kết thư mục)
 cp .env.example .env          # tuỳ chọn, điều chỉnh PORT / PGDATA_DIR
 npm run db:setup              # migration + nạp dữ liệu DEMO
 ```
@@ -213,7 +213,7 @@ ràng buộc FK. Kiến trúc: Nhà máy → Phân xưởng → Dây chuyền �
 npm run db:migrate          # tạo/cập nhật schema
 npm run db:seed             # nạp dữ liệu DEMO (bỏ qua nếu DB đã có dữ liệu)
 npm run db:reset            # xoá DB cục bộ (chỉ development)
-npm run backup -w @oac/server   # backup JSON (cần dừng server trước)
+npm run backup                # backup JSON (cần dừng server trước)
 ```
 
 **Backup trực tiếp khi server đang chạy:** đăng nhập admin → `GET /api/admin/backup`

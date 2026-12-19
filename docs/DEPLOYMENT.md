@@ -169,7 +169,7 @@ từ Internet mà không cần mở port.
 
 ```bash
 cd oil-analysis-center
-npm install && npm run db:setup
+npm run install:all && npm run db:setup
 npm run build
 npm start        # http://localhost:3001
 ```
