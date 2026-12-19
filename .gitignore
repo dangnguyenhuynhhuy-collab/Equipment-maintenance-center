@@ -1,0 +1,12 @@
+node_modules/
+dist/
+.env
+*.log
+server/.pglite/
+server/data/
+server/backups/
+web/dist/
+.DS_Store
+
+# company logo (added locally, not published)
+web/public/company-logo.png

@@ -1,0 +1,88 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html,
+  body,
+  #root {
+    height: 100%;
+  }
+
+  body {
+    @apply bg-surface text-slate-800 antialiased;
+    font-feature-settings: 'tnum' 1;
+  }
+
+  ::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+  }
+
+  ::-webkit-scrollbar-thumb {
+    @apply rounded-full bg-slate-300;
+  }
+
+  ::-webkit-scrollbar-thumb:hover {
+    @apply bg-slate-400;
+  }
+}
+
+@layer components {
+  .card {
+    @apply rounded-xl border border-slate-200 bg-white shadow-card;
+  }
+
+  .panel-title {
+    @apply flex items-center justify-between border-b border-slate-100 px-5 py-3.5;
+  }
+
+  .panel-title h2 {
+    @apply text-[13px] font-semibold uppercase tracking-wide text-navy-800;
+  }
+
+  .input-base {
+    @apply w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-700
+           outline-none transition placeholder:text-slate-400 focus:border-navy-500 focus:ring-2
+           focus:ring-navy-100 disabled:cursor-not-allowed disabled:bg-slate-100;
+  }
+
+  .label-base {
+    @apply mb-1 block text-[11px] font-medium uppercase tracking-wide text-slate-500;
+  }
+
+  .btn {
+    @apply inline-flex items-center justify-center gap-2 rounded-lg px-3.5 py-2 text-sm font-medium
+           transition disabled:cursor-not-allowed disabled:opacity-60;
+  }
+
+  .btn-primary {
+    @apply btn bg-navy-800 text-white hover:bg-navy-700 active:bg-navy-900;
+  }
+
+  .btn-ghost {
+    @apply btn border border-slate-300 bg-white text-slate-700 hover:bg-slate-50;
+  }
+
+  .table-head {
+    @apply bg-slate-50 text-left text-[11px] font-semibold uppercase tracking-wide text-slate-500;
+  }
+
+  .table-head th {
+    @apply whitespace-nowrap px-4 py-3;
+  }
+
+  .table-body td {
+    @apply whitespace-nowrap border-t border-slate-100 px-4 py-3 text-sm text-slate-700;
+  }
+
+  .table-body tr:hover td {
+    @apply bg-slate-50/70;
+  }
+}
+
+@media print {
+  @page { size: A4; margin: 12mm 10mm; }
+  html, body, #root { height: auto !important; overflow: visible !important; background: #fff !important; }
+  * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+}

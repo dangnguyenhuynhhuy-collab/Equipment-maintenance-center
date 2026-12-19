@@ -1,0 +1,12 @@
+const ExcelJS = require('exceljs')
+const path = require('path')
+;(async () => {
+  const wb = new ExcelJS.Workbook()
+  const ws = wb.addWorksheet('Oil Master')
+  ws.addRow(['Oil ID (Mã dầu)', 'Oil Name VI', '油品名称', 'Brand', 'Oil Type', 'ISO VG', 'Department Code', 'Standard Viscosity', 'Water Limit (%)', 'NAS Limit', 'TAN Limit', 'Notes'])
+  ws.addRow(['UI-IMP-01', 'Dầu import từ giao diện', '界面导入油品', 'UiBrand', 'HYDRAULIC_OIL', '46', 'PCR-MIX', '46', '0.05', '18', '1.2', 'imported via UI'])
+  ws.addRow(['HYD-320', 'Trùng mã', '重复编码', 'X', 'HYDRAULIC_OIL', '320', 'PCR-MIX', '320', '0.05', '19', '1.5', ''])
+  ws.addRow(['', 'Thiếu mã', '缺少编码', 'X', 'HYDRAULIC_OIL', '', '', '', '', '', '', ''])
+  await wb.xlsx.writeFile(path.join(__dirname, '..', 'docs', 'ui-import-sample.xlsx'))
+  console.log('sample import file written')
+})()

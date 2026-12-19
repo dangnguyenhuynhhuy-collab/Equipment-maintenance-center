@@ -1,0 +1,8 @@
+node_modules
+**/node_modules
+server/data
+web/dist
+web/dist-preview
+web/public/demo
+.git
+*.log

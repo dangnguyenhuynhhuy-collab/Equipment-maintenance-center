@@ -1,0 +1,27 @@
+{
+  "name": "equipment-maintenance-center",
+  "version": "1.0.0",
+  "private": true,
+  "description": "EQUIPMENT MAINTENANCE CENTER - Equipment maintenance management system for tire manufacturing plants (built on the OIL ANALYSIS CENTER framework)",
+  "workspaces": [
+    "server",
+    "web"
+  ],
+  "scripts": {
+    "setup": "npm install && npm run db:setup && npm run dev",
+    "db:migrate": "npm run migrate -w @oac/server",
+    "db:seed": "npm run seed -w @oac/server",
+    "db:setup": "npm run migrate -w @oac/server && npm run seed -w @oac/server",
+    "db:reset": "npm run reset -w @oac/server",
+    "dev": "concurrently -n SERVER,WEB -c blue,magenta \"npm run dev -w @oac/server\" \"npm run dev -w @oac/web\"",
+    "build": "npm run build -w @oac/server && npm run build -w @oac/web",
+    "start": "npm run start -w @oac/server",
+    "typecheck": "npm run typecheck -w @oac/server && npm run typecheck -w @oac/web"
+  },
+  "devDependencies": {
+    "concurrently": "^9.1.0"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}
