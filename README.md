@@ -5,6 +5,12 @@ Hệ thống quản lý bảo trì thiết bị cho nhà máy sản xuất lốp
 (React + Express + PostgreSQL, song ngữ Việt – Trung, phân quyền, nhập xuất Excel).
 轮胎工厂设备保全管理系统，基于 OIL ANALYSIS CENTER 框架构建。
 
+
+### Cài trên Windows bằng cách bấm đúp
+
+1. Bấm đúp `cai-dat.bat` (lần đầu, cần mạng): tải thư viện và tạo cơ sở dữ liệu.
+2. Bấm đúp `chay-app.bat` mỗi khi dùng: app mở ở http://localhost:5173, không cần mạng.
+
 ## Module bảo trì mới / 新增设备保全模块
 
 | Module | Đường dẫn | Nội dung |
