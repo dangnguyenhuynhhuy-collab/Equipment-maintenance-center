@@ -337,7 +337,11 @@ router.post(
       : new Set<string>()
     const inFile = new Set(p.points.map((x) => x.code))
     const issues = [...p.issues]
-    for (const x of p.points) if (x.equipmentCode && !eq.has(x.equipmentCode)) issues.push('Dòng ' + x.rowNo + ' (' + x.code + '): chưa có thiết bị mã ' + x.equipmentCode + ', điểm vẫn được tạo nhưng không liên kết / 未找到设备，不关联')
+    const missingEq = [...new Set(p.points.filter((x) => x.equipmentCode && !eq.has(x.equipmentCode)).map((x) => x.equipmentCode as string))]
+    if (missingEq.length) {
+      issues.push(missingEq.length + ' mã thiết bị chưa có trong Danh mục thiết bị (' + missingEq.slice(0, 8).join(', ') + (missingEq.length > 8 ? ', …' : '') +
+        '): điểm vẫn được tạo, chưa liên kết thiết bị / ' + missingEq.length + ' 个设备编号未在设备目录中，测点照常创建但不关联')
+    }
     const orphan = p.readings.filter((r) => !inFile.has(r.code) && !known.has(r.code))
     for (const r of orphan) issues.push('Kết quả dòng ' + r.rowNo + ': chưa có điểm đo mã ' + r.code + ', bỏ qua / 测点不存在，跳过')
     res.json({
