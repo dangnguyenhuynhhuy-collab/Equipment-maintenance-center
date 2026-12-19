@@ -11,6 +11,7 @@ import { PERMISSIONS } from '../lib/permissions.js'
 import { writeAudit } from '../lib/audit.js'
 import { clientIp } from '../middleware/auth.js'
 import { parseBreakdownWorkbook, splitBilingual } from '../lib/breakdownImport.js'
+import { buildThermalPointTemplate, parseThermalPointWorkbook } from '../lib/thermalPointImport.js'
 
 /**
  * Equipment maintenance / 设备保全:
@@ -293,6 +294,111 @@ router.delete(
     await db.query('UPDATE process_thermal_points SET is_active = FALSE, updated_at = now() WHERE id = $1', [id])
     await audit(req, 'process_thermal_points', id, 'DEACTIVATE', 'is_active', 'true', 'false')
     res.json({ ok: true })
+  })
+)
+
+/* -------- bulk import of points and readings from Excel / 测温点及记录批量导入 -------- */
+
+const xlsxUpload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 15 * 1024 * 1024, files: 1 } })
+
+async function readPointFile(file?: Express.Multer.File) {
+  if (!file) throw fail(400, 'Chưa chọn file / 未选择文件')
+  if (file.buffer.length < 4 || file.buffer[0] !== 0x50 || file.buffer[1] !== 0x4b) {
+    throw fail(400, 'File phải là Excel .xlsx (file .xls cũ hãy mở bằng Excel rồi lưu lại dạng .xlsx) / 请上传 .xlsx 文件')
+  }
+  try {
+    return await parseThermalPointWorkbook(file.buffer)
+  } catch (err) {
+    throw fail(400, 'Không đọc được file Excel / 无法读取 Excel 文件: ' + (err instanceof Error ? err.message : String(err)))
+  }
+}
+
+router.get(
+  '/thermal/import/template',
+  requirePermission(PERMISSIONS.MAINTENANCE_VIEW),
+  asyncHandler(async (_req, res) => {
+    const buf = await buildThermalPointTemplate()
+    res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
+    res.setHeader('Content-Disposition', 'attachment; filename="mau-nhap-diem-do-nhiet.xlsx"')
+    res.send(buf)
+  })
+)
+
+router.post(
+  '/thermal/import/preview',
+  requirePermission(PERMISSIONS.MAINTENANCE_EDIT),
+  xlsxUpload.single('file'),
+  asyncHandler(async (req, res) => {
+    const p = await readPointFile(req.file)
+    const existing = await db.query('SELECT code FROM process_thermal_points WHERE code = ANY($1::text[])', [[...p.points.map((x) => x.code), ...p.readings.map((x) => x.code)]])
+    const known = new Set(existing.map((r) => String(r.code)))
+    const eq = p.points.some((x) => x.equipmentCode)
+      ? new Set((await db.query('SELECT UPPER(code) AS code FROM equipment WHERE UPPER(code) = ANY($1::text[])', [p.points.map((x) => x.equipmentCode).filter(Boolean)])).map((r) => String(r.code)))
+      : new Set<string>()
+    const inFile = new Set(p.points.map((x) => x.code))
+    const issues = [...p.issues]
+    for (const x of p.points) if (x.equipmentCode && !eq.has(x.equipmentCode)) issues.push('Dòng ' + x.rowNo + ' (' + x.code + '): chưa có thiết bị mã ' + x.equipmentCode + ', điểm vẫn được tạo nhưng không liên kết / 未找到设备，不关联')
+    const orphan = p.readings.filter((r) => !inFile.has(r.code) && !known.has(r.code))
+    for (const r of orphan) issues.push('Kết quả dòng ' + r.rowNo + ': chưa có điểm đo mã ' + r.code + ', bỏ qua / 测点不存在，跳过')
+    res.json({
+      points: p.points.map((x) => ({ ...x, exists: known.has(x.code), equipmentFound: x.equipmentCode ? eq.has(x.equipmentCode) : null })),
+      readings: p.readings.filter((r) => inFile.has(r.code) || known.has(r.code)),
+      issues
+    })
+  })
+)
+
+router.post(
+  '/thermal/import/commit',
+  requirePermission(PERMISSIONS.MAINTENANCE_EDIT),
+  xlsxUpload.single('file'),
+  asyncHandler(async (req, res) => {
+    const p = await readPointFile(req.file)
+    const userId = req.user!.id
+    const out = { created: 0, updated: 0, readings: 0, skipped: 0 }
+    await db.transaction(async (tx) => {
+      const ids = new Map<string, number>()
+      for (const x of p.points) {
+        const eq = x.equipmentCode ? await tx.query('SELECT id FROM equipment WHERE UPPER(code) = $1', [x.equipmentCode]) : []
+        const equipmentId = eq.length ? Number(eq[0].id) : null
+        const old = await tx.query('SELECT id FROM process_thermal_points WHERE code = $1', [x.code])
+        if (old.length) {
+          await tx.query(
+            'UPDATE process_thermal_points SET process=$2, component=$3, name_vi=$4, name_zh=$5, equipment_id=COALESCE($6, equipment_id), warn_c=$7, crit_c=$8, notes=COALESCE($9, notes), is_active=TRUE, updated_at=now() WHERE id=$1',
+            [Number(old[0].id), x.process, x.component, x.nameVi, x.nameZh, equipmentId, x.warnC, x.critC, x.notes]
+          )
+          ids.set(x.code, Number(old[0].id))
+          out.updated++
+        } else {
+          const rows = await tx.query(
+            'INSERT INTO process_thermal_points (code, process, component, name_vi, name_zh, equipment_id, warn_c, crit_c, notes) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING id',
+            [x.code, x.process, x.component, x.nameVi, x.nameZh, equipmentId, x.warnC, x.critC, x.notes]
+          )
+          ids.set(x.code, Number(rows[0].id))
+          out.created++
+        }
+      }
+      for (const r of p.readings) {
+        let pointId = ids.get(r.code)
+        if (!pointId) {
+          const row = await tx.query('SELECT id FROM process_thermal_points WHERE code = $1', [r.code])
+          if (!row.length) { out.skipped++; continue }
+          pointId = Number(row[0].id)
+          ids.set(r.code, pointId)
+        }
+        await tx.query(
+          [
+            'INSERT INTO process_thermal_readings (point_id, measured_date, temp_max, temp_ambient, note, entered_by) VALUES ($1,$2::date,$3,$4,$5,$6)',
+            'ON CONFLICT (point_id, measured_date) DO UPDATE SET temp_max = EXCLUDED.temp_max, temp_ambient = COALESCE(EXCLUDED.temp_ambient, process_thermal_readings.temp_ambient),',
+            '  note = COALESCE(EXCLUDED.note, process_thermal_readings.note), entered_by = EXCLUDED.entered_by, updated_at = now()'
+          ].join('\n'),
+          [pointId, r.date, r.tempMax, r.tempAmbient, r.note, userId]
+        )
+        out.readings++
+      }
+    })
+    await audit(req, 'process_thermal_points', 0, 'IMPORT', 'file', null, JSON.stringify(out))
+    res.status(201).json(out)
   })
 )
 

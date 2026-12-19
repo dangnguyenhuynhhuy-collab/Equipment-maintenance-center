@@ -27,6 +27,11 @@ và kế hoạch thay dầu theo chu kỳ (换油周期). Tên file nên có th�
 Máy, điểm lấy mẫu và loại dầu chưa có được tạo mới; dòng nào lệch (độ nhớt ngoài khoảng nhưng ghi 合格, ngày sai năm…) được liệt kê để xem lại.
 Trang **Kế hoạch thay dầu** hiện các điểm quá hạn, sắp đến hạn trong 30 ngày, chưa đến hạn.
 
+### Nhập điểm đo nhiệt hàng loạt
+
+Trang **Ảnh nhiệt theo công đoạn** → **Nhập từ Excel** → **Tải file mẫu**. Sheet "Điểm đo": mỗi dòng một điểm (mã, công đoạn, loại, tên, ngưỡng;
+bỏ trống ngưỡng thì lấy mặc định theo loại). Sheet "Kết quả đo" (không bắt buộc): mỗi dòng một lần đo. Mã đã có thì được cập nhật.
+
 ### Sổ kiểm tra ảnh nhiệt
 
 Trang **Sổ kiểm tra ảnh nhiệt** → **Nhập file ảnh nhiệt**: chọn file báo cáo nhiệt độ của từng khu vực (mỗi file một khu vực).

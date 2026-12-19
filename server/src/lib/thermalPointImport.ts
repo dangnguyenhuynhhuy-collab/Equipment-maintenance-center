@@ -1,0 +1,241 @@
+import ExcelJS from 'exceljs'
+import { cellRaw, cellText, clean, splitBilingual } from './breakdownImport.js'
+
+/**
+ * Bulk import of process thermal points and readings / 工序测温点及测温记录批量导入.
+ * Template: sheet "Điểm đo 测温点" (one point per row) and sheet "Kết quả đo 测温记录"
+ * (one reading per point and date). Columns are found by header keywords.
+ */
+
+export type Process = 'MIXING' | 'EXTRUSION' | 'BUILDING' | 'CURING'
+export type Component = 'ELECTRICAL' | 'MOTOR' | 'GEARBOX' | 'BEARING' | 'HYDRAULIC' | 'OTHER'
+
+export const DEFAULT_LIMITS: Record<Component, { warn: number; crit: number }> = {
+  ELECTRICAL: { warn: 70, crit: 90 },
+  MOTOR: { warn: 80, crit: 95 },
+  GEARBOX: { warn: 75, crit: 90 },
+  BEARING: { warn: 70, crit: 85 },
+  HYDRAULIC: { warn: 60, crit: 75 },
+  OTHER: { warn: 70, crit: 90 }
+}
+
+export type PointRow = {
+  rowNo: number
+  code: string
+  process: Process
+  component: Component
+  nameVi: string
+  nameZh: string
+  equipmentCode: string | null
+  warnC: number
+  critC: number
+  notes: string | null
+  defaultLimits: boolean
+}
+export type ReadingRow = { rowNo: number; code: string; date: string; tempMax: number; tempAmbient: number | null; note: string | null }
+export type PointImport = { points: PointRow[]; readings: ReadingRow[]; issues: string[] }
+
+const PROCESS_LABEL: Record<Process, string> = { MIXING: 'Luyện su 密炼', EXTRUSION: 'Ép đùn 压出', BUILDING: 'Thành hình 成型', CURING: 'Lưu hóa 硫化' }
+const COMPONENT_LABEL: Record<Component, string> = {
+  ELECTRICAL: 'Đấu nối điện 电气接点', MOTOR: 'Thân động cơ 电机本体', GEARBOX: 'Hộp giảm tốc 减速机',
+  BEARING: 'Ổ trục 轴承', HYDRAULIC: 'Thủy lực 液压', OTHER: 'Khác 其他'
+}
+
+const fold = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D').toLowerCase()
+
+export function toProcess(text: string): Process | null {
+  const t = fold(clean(text))
+  if (!t) return null
+  if (/mixing|luyen|tron|密炼|炼胶|混炼/.test(t)) return 'MIXING'
+  if (/extru|ep dun|dun|压出|挤出|压延/.test(t)) return 'EXTRUSION'
+  if (/build|thanh hinh|成型/.test(t)) return 'BUILDING'
+  if (/curing|luu hoa|硫化/.test(t)) return 'CURING'
+  return null
+}
+
+export function toComponent(text: string): Component | null {
+  const t = fold(clean(text))
+  if (!t) return null
+  if (/electric|dien|tu |dau noi|电|接点|接线|柜/.test(t) && !/dong co|电机/.test(t)) return 'ELECTRICAL'
+  if (/motor|dong co|电机|马达/.test(t)) return 'MOTOR'
+  if (/gear|hop so|giam toc|减速/.test(t)) return 'GEARBOX'
+  if (/bearing|o truc|vong bi|o bi|轴承/.test(t)) return 'BEARING'
+  if (/hydraul|thuy luc|液压/.test(t)) return 'HYDRAULIC'
+  if (/other|khac|其他/.test(t)) return 'OTHER'
+  return null
+}
+
+function toNum(raw: unknown): number | null {
+  const v = cellRaw(raw)
+  if (typeof v === 'number' && Number.isFinite(v)) return v
+  const m = clean(cellText(v)).replace(',', '.').match(/^(-?\d+(?:\.\d+)?)\s*(?:°?\s*C|℃)?$/i)
+  return m ? Number(m[1]) : null
+}
+
+function toDate(raw: unknown): string | null {
+  const v = cellRaw(raw)
+  if (v instanceof Date) return v.toISOString().slice(0, 10)
+  if (typeof v === 'number' && v > 20000 && v < 80000) return new Date(Math.round((v - 25569) * 86400000)).toISOString().slice(0, 10)
+  const s = clean(cellText(v))
+  let m = s.match(/^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})$/)
+  let y: number, mo: number, d: number
+  if (m) { y = +m[1]; mo = +m[2]; d = +m[3] } else {
+    m = s.match(/^(\d{1,2})[-/.](\d{1,2})[-/.](\d{2,4})$/)
+    if (!m) return null
+    d = +m[1]; mo = +m[2]; y = +m[3] < 100 ? +m[3] + 2000 : +m[3]
+  }
+  const t = new Date(Date.UTC(y, mo - 1, d))
+  if (t.getUTCMonth() !== mo - 1 || t.getUTCDate() !== d) return null
+  return t.toISOString().slice(0, 10)
+}
+
+const text = (raw: unknown) => clean(cellText(cellRaw(raw)))
+
+type Header = { row: number; cols: Record<string, number> }
+
+function findHeader(ws: ExcelJS.Worksheet, rules: Array<[string, RegExp]>, need: string[]): Header | null {
+  for (let r = 1; r <= Math.min(ws.rowCount, 15); r++) {
+    const cols: Record<string, number> = {}
+    const row = ws.getRow(r)
+    for (let c = 1; c <= Math.min(Math.max(ws.columnCount, 1), 30); c++) {
+      const h = fold(text(row.getCell(c).value))
+      if (!h) continue
+      const hit = rules.find(([key, re]) => cols[key] === undefined && re.test(h))
+      if (hit) cols[hit[0]] = c
+    }
+    if (need.every((k) => cols[k] !== undefined)) return { row: r, cols }
+  }
+  return null
+}
+
+const POINT_RULES: Array<[string, RegExp]> = [
+  ['code', /ma diem|测点编号|测温点编号|point code|^ma$/],
+  ['process', /cong doan|工序|process/],
+  ['component', /loai diem|loai|类型|部位类型|component/],
+  ['equipment', /thiet bi|设备|equipment/],
+  ['nameZh', /tieng trung|中文|名称.*中|zh/],
+  ['nameVi', /ten diem|tieng viet|名称|name/],
+  ['warn', /canh bao|警告|预警|warn/],
+  ['crit', /nguy hiem|危险|crit/],
+  ['notes', /ghi chu|备注|note/]
+]
+const READING_RULES: Array<[string, RegExp]> = [
+  ['code', /ma diem|测点编号|测温点编号|point code/],
+  ['date', /ngay|日期|date/],
+  ['ambient', /moi truong|环境|ambient/],
+  ['temp', /nhiet do|温度|temp|max/],
+  ['note', /ghi chu|备注|note/]
+]
+
+export async function parseThermalPointWorkbook(buffer: Buffer): Promise<PointImport> {
+  const wb = new ExcelJS.Workbook()
+  await wb.xlsx.load(buffer as unknown as ArrayBuffer)
+  const points: PointRow[] = []
+  const readings: ReadingRow[] = []
+  const issues: string[] = []
+  const seen = new Set<string>()
+  const seenReading = new Set<string>()
+
+  wb.eachSheet((ws) => {
+    const ph = findHeader(ws, POINT_RULES, ['code', 'process', 'nameVi'])
+    if (ph) {
+      const g = (row: ExcelJS.Row, k: string) => (ph.cols[k] ? row.getCell(ph.cols[k]).value : null)
+      for (let r = ph.row + 1; r <= ws.rowCount; r++) {
+        const row = ws.getRow(r)
+        const code = text(g(row, 'code')).toUpperCase()
+        if (!code) continue
+        const where = ws.name + ' · dòng ' + r + ' (' + code + ')'
+        if (seen.has(code)) { issues.push(where + ': mã điểm bị lặp, bỏ dòng sau / 编号重复'); continue }
+        const process = toProcess(text(g(row, 'process')))
+        if (!process) { issues.push(where + ': không nhận ra công đoạn "' + text(g(row, 'process')) + '" / 无法识别工序'); continue }
+        const compText = text(g(row, 'component'))
+        const component = toComponent(compText) ?? 'OTHER'
+        if (compText && !toComponent(compText)) issues.push(where + ': loại điểm "' + compText + '" chưa rõ, tạm để Khác / 类型未识别，暂为其他')
+        let nameVi = text(g(row, 'nameVi'))
+        let nameZh = text(g(row, 'nameZh'))
+        if (!ph.cols.nameZh || !nameZh) {
+          const at = nameVi.search(/[\u3400-\u9fff]/)
+          if (at > 0) { nameZh = clean(nameVi.slice(at)); nameVi = clean(nameVi.slice(0, at)) }
+          else if (at === 0) { const split = splitBilingual(nameVi); if (split.zh) { nameVi = split.vi || nameVi; nameZh = split.zh } }
+        }
+        if (!nameVi) { issues.push(where + ': thiếu tên điểm / 缺少名称'); continue }
+        if (!nameZh) nameZh = nameVi
+        let warn = toNum(g(row, 'warn'))
+        let crit = toNum(g(row, 'crit'))
+        const defaultLimits = warn === null || crit === null
+        if (warn === null) warn = DEFAULT_LIMITS[component].warn
+        if (crit === null) crit = DEFAULT_LIMITS[component].crit
+        if (crit <= warn) { issues.push(where + ': ngưỡng nguy hiểm phải lớn hơn ngưỡng cảnh báo / 危险阈值须大于警告阈值'); continue }
+        if (warn < 0 || crit > 400) { issues.push(where + ': ngưỡng ngoài khoảng 0–400 °C / 阈值超出范围'); continue }
+        seen.add(code)
+        points.push({
+          rowNo: r, code, process, component, nameVi: nameVi.slice(0, 200), nameZh: nameZh.slice(0, 200),
+          equipmentCode: text(g(row, 'equipment')).toUpperCase() || null, warnC: warn, critC: crit,
+          notes: text(g(row, 'notes')).slice(0, 500) || null, defaultLimits
+        })
+      }
+      return
+    }
+    const rh = findHeader(ws, READING_RULES, ['code', 'date', 'temp'])
+    if (!rh) return
+    const g = (row: ExcelJS.Row, k: string) => (rh.cols[k] ? row.getCell(rh.cols[k]).value : null)
+    for (let r = rh.row + 1; r <= ws.rowCount; r++) {
+      const row = ws.getRow(r)
+      const code = text(g(row, 'code')).toUpperCase()
+      if (!code) continue
+      const where = ws.name + ' · dòng ' + r + ' (' + code + ')'
+      const date = toDate(g(row, 'date'))
+      const temp = toNum(g(row, 'temp'))
+      if (!date) { issues.push(where + ': không đọc được ngày đo / 无法识别日期'); continue }
+      if (temp === null) { issues.push(where + ': thiếu nhiệt độ / 缺少温度'); continue }
+      if (temp < -30 || temp > 400) { issues.push(where + ': nhiệt độ ngoài khoảng / 温度超出范围'); continue }
+      const key = code + '|' + date
+      if (seenReading.has(key)) { issues.push(where + ': trùng điểm và ngày đo, lấy dòng sau / 同一测点同一日期重复，取后者') ; const i = readings.findIndex((x) => x.code + '|' + x.date === key); readings.splice(i, 1) }
+      seenReading.add(key)
+      readings.push({ rowNo: r, code, date, tempMax: temp, tempAmbient: toNum(g(row, 'ambient')), note: text(g(row, 'note')).slice(0, 500) || null })
+    }
+  })
+  if (!points.length && !readings.length && !issues.length) issues.push('Không tìm thấy bảng điểm đo hoặc kết quả đo theo file mẫu / 未找到测温点或测温记录表')
+  return { points, readings, issues }
+}
+
+/** Blank template with drop-down lists and two example rows of made-up points. */
+export async function buildThermalPointTemplate(): Promise<Buffer> {
+  const wb = new ExcelJS.Workbook()
+  const head = (ws: ExcelJS.Worksheet, titles: string[], widths: number[]) => {
+    ws.addRow(titles)
+    ws.getRow(1).font = { bold: true, color: { argb: 'FFFFFFFF' } }
+    ws.getRow(1).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF1F3A5F' } }
+    ws.getRow(1).alignment = { wrapText: true, vertical: 'middle' }
+    ws.getRow(1).height = 32
+    widths.forEach((w, i) => { ws.getColumn(i + 1).width = w })
+    ws.views = [{ state: 'frozen', ySplit: 1 }]
+  }
+  const pts = wb.addWorksheet('Điểm đo 测温点')
+  head(pts, ['Mã điểm 测点编号', 'Công đoạn 工序', 'Loại điểm 类型', 'Mã thiết bị 设备编号', 'Tên điểm (tiếng Việt) 名称（越文）', 'Tên điểm (tiếng Trung) 名称（中文）', 'Ngưỡng cảnh báo °C 警告', 'Ngưỡng nguy hiểm °C 危险', 'Ghi chú 备注'],
+    [14, 18, 22, 16, 36, 28, 14, 14, 30])
+  pts.addRow(['VD-01', PROCESS_LABEL.MIXING, COMPONENT_LABEL.ELECTRICAL, '', 'Tủ điện máy ví dụ, đầu nối nguồn', '示例设备电柜电源接线', 70, 90, 'Dòng ví dụ, xoá trước khi nhập'])
+  pts.addRow(['VD-02', PROCESS_LABEL.CURING, COMPONENT_LABEL.GEARBOX, '', 'Hộp giảm tốc máy ví dụ', '示例设备减速机', '', '', 'Bỏ trống ngưỡng thì lấy ngưỡng mặc định theo loại'])
+  const procList = '"' + Object.values(PROCESS_LABEL).join(',') + '"'
+  const compList = '"' + Object.values(COMPONENT_LABEL).join(',') + '"'
+  for (let r = 2; r <= 1000; r++) {
+    pts.getCell(r, 2).dataValidation = { type: 'list', allowBlank: true, formulae: [procList] }
+    pts.getCell(r, 3).dataValidation = { type: 'list', allowBlank: true, formulae: [compList] }
+  }
+  const rd = wb.addWorksheet('Kết quả đo 测温记录')
+  head(rd, ['Mã điểm 测点编号', 'Ngày đo 测量日期', 'Nhiệt độ max °C 最高温度', 'Nhiệt độ môi trường °C 环境温度', 'Ghi chú 备注'], [14, 14, 16, 18, 36])
+  rd.addRow(['VD-01', new Date(Date.UTC(2026, 0, 5)), 58.4, 32, 'Dòng ví dụ, xoá trước khi nhập'])
+  rd.getColumn(2).numFmt = 'dd/mm/yyyy'
+  const guide = wb.addWorksheet('Hướng dẫn 说明')
+  guide.getColumn(1).width = 110
+  for (const line of [
+    'Sheet "Điểm đo": mỗi dòng một điểm đo. Mã điểm đã có trong app sẽ được cập nhật tên, công đoạn, loại và ngưỡng.',
+    'Công đoạn: Luyện su, Ép đùn, Thành hình, Lưu hóa (hoặc 密炼, 压出, 成型, 硫化).',
+    'Loại điểm: Đấu nối điện, Thân động cơ, Hộp giảm tốc, Ổ trục, Thủy lực, Khác. Bỏ trống ngưỡng thì app lấy ngưỡng mặc định theo loại.',
+    'Mã thiết bị: không bắt buộc; nếu trùng mã thiết bị trong Danh mục thiết bị thì app tự liên kết.',
+    'Sheet "Kết quả đo": mỗi dòng một lần đo của một điểm trong một ngày. Đo lại cùng ngày thì app cập nhật số mới.',
+    'Ảnh nhiệt vẫn đính kèm trong app ở từng lần đo.',
+    '“测温点”表：每行一个测温点，已有编号将更新。“测温记录”表：每行一个测点一天的测量值，同日重复则更新。'
+  ]) guide.addRow([line])
+  return Buffer.from(await wb.xlsx.writeBuffer())
+}

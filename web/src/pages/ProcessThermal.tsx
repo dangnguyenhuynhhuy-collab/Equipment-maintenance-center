@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { CartesianGrid, Line, LineChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
-import { api, apiUpload, buildQuery } from '../lib/api'
+import { api, apiUpload, buildQuery, downloadFile } from '../lib/api'
 import { useI18n } from '../i18n'
 import { PageHeader } from '../components/PageHeader'
 import { EmptyState } from '../components/EmptyState'
@@ -42,6 +42,7 @@ export function ProcessThermal() {
   const [entryFor, setEntryFor] = useState<ThermalPointRow | null>(null)
   const [entryDate, setEntryDate] = useState<string | null>(null)
   const [pointForm, setPointForm] = useState<ThermalPointRow | 'new' | null>(null)
+  const [importOpen, setImportOpen] = useState(false)
   const [viewer, setViewer] = useState<{ id: number; caption: string } | null>(null)
 
   useEffect(() => {
@@ -130,7 +131,12 @@ export function ProcessThermal() {
       <PageHeader
         title={L('Ảnh nhiệt theo công đoạn', '各工序红外热像')}
         subtitle={L('Luyện su, ép đùn, thành hình, lưu hóa: nhiệt độ, ngưỡng riêng từng điểm và ảnh nhiệt đính kèm', '密炼、挤出、成型、硫化：温度、各测点阈值与热像图片')}
-        actions={canEdit ? <button type="button" className="btn-primary" onClick={() => setPointForm('new')}>+ {L('Thêm điểm đo', '新增测温点')}</button> : undefined}
+        actions={canEdit ? (
+          <>
+            <button type="button" className="btn-ghost" onClick={() => setImportOpen(true)}>{L('Nhập từ Excel', '从 Excel 导入')}</button>
+            <button type="button" className="btn-primary" onClick={() => setPointForm('new')}>+ {L('Thêm điểm đo', '新增测温点')}</button>
+          </>
+        ) : undefined}
       />
 
       <div className="mb-3 grid grid-cols-2 gap-3 md:grid-cols-4">
@@ -320,6 +326,7 @@ export function ProcessThermal() {
 
       <EntryDialog point={entryFor} presetDate={entryDate} onClose={() => setEntryFor(null)} onSaved={() => setReloadKey((k) => k + 1)} />
       <PointDialog target={pointForm} onClose={() => setPointForm(null)} onSaved={() => setReloadKey((k) => k + 1)} />
+      {importOpen && <PointImportDialog onClose={() => setImportOpen(false)} onDone={() => { setImportOpen(false); setReloadKey((k) => k + 1) }} />}
       <Modal open={viewer !== null} title={L('Ảnh nhiệt', '热像图片')} subtitle={viewer?.caption} size="lg" onClose={() => setViewer(null)}
         footer={
           <>
@@ -577,6 +584,104 @@ function PointDialog({ target, onClose, onSaved }: { target: ThermalPointRow | '
         <p className="text-xs text-slate-500 sm:col-span-2">{L('Ngưỡng mặc định theo loại điểm chỉ là gợi ý, hãy chỉnh theo tiêu chuẩn của bộ phận.', '按类型给出的默认阈值仅供参考，请按部门标准调整。')}</p>
         {error && <div className="rounded-md border border-red-200 bg-red-50 px-3 py-2 text-red-700 sm:col-span-2">{error}</div>}
       </div>
+    </Modal>
+  )
+}
+
+type PointPreview = {
+  points: Array<{ rowNo: number; code: string; process: string; component: string; nameVi: string; nameZh: string; equipmentCode: string | null; warnC: number; critC: number; defaultLimits: boolean; exists: boolean }>
+  readings: Array<{ rowNo: number; code: string; date: string; tempMax: number }>
+  issues: string[]
+}
+
+/** Bulk import of points and readings from the Excel template / 从 Excel 批量导入测温点和测温记录. */
+function PointImportDialog({ onClose, onDone }: { onClose: () => void; onDone: () => void }) {
+  const { language } = useI18n()
+  const L = (vi: string, zh: string) => (language === 'zh' ? zh : vi)
+  const { notify } = useToast()
+  const [file, setFile] = useState<File | null>(null)
+  const [preview, setPreview] = useState<PointPreview | null>(null)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+
+  const read = async (f: File) => {
+    setFile(f); setPreview(null); setError(null); setBusy(true)
+    try {
+      const fd = new FormData()
+      fd.append('file', f)
+      setPreview(await apiUpload<PointPreview>('/maintenance/thermal/import/preview', fd))
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e))
+    } finally {
+      setBusy(false)
+    }
+  }
+  const commit = async () => {
+    if (!file) return
+    setBusy(true)
+    try {
+      const fd = new FormData()
+      fd.append('file', file)
+      const r = await apiUpload<{ created: number; updated: number; readings: number }>('/maintenance/thermal/import/commit', fd)
+      notify('success', L('Đã thêm ' + r.created + ' điểm, cập nhật ' + r.updated + ' điểm, nhập ' + r.readings + ' lần đo', '新增 ' + r.created + ' 个测点，更新 ' + r.updated + ' 个，导入 ' + r.readings + ' 条测温记录'))
+      onDone()
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e))
+      setBusy(false)
+    }
+  }
+  const newCount = preview?.points.filter((p) => !p.exists).length ?? 0
+  const updCount = preview?.points.filter((p) => p.exists).length ?? 0
+  const empty = preview && !preview.points.length && !preview.readings.length
+
+  return (
+    <Modal open size="lg" title={L('Nhập điểm đo nhiệt từ Excel', '从 Excel 导入测温点')} subtitle={L('Điểm đo và kết quả đo, theo file mẫu', '按模板导入测温点及测温记录')} onClose={onClose}
+      footer={<>
+        <button type="button" className="btn-ghost" onClick={onClose}>{L('Đóng', '关闭')}</button>
+        {preview && !empty && <button type="button" className="btn-primary" disabled={busy} onClick={() => void commit()}>{busy ? L('Đang nhập…', '导入中…') : L('Nhập', '导入')}</button>}
+      </>}>
+      <div className="mb-3 flex flex-wrap items-center gap-2 rounded-md border border-slate-200 bg-slate-50 p-3 text-[12.5px] text-slate-600">
+        <span className="mr-auto">{L('Tải file mẫu, điền mỗi dòng một điểm đo (sheet 2 là kết quả đo, không bắt buộc), rồi chọn file để nhập.', '下载模板，每行填写一个测温点（第二个表为测温记录，可选），再选择文件导入。')}</span>
+        <button type="button" className="btn-ghost !py-1 text-[12px]" onClick={() => void downloadFile('/maintenance/thermal/import/template', 'mau-nhap-diem-do-nhiet.xlsx').catch((e) => notify('error', e instanceof Error ? e.message : String(e)))}>{L('Tải file mẫu', '下载模板')}</button>
+      </div>
+      <label className="label-base" htmlFor="pt-file">{L('File .xlsx', '.xlsx 文件')}</label>
+      <input id="pt-file" type="file" accept=".xlsx" className="input-base" disabled={busy} onChange={(e) => { const f = e.target.files?.[0]; if (f) void read(f) }} />
+      {busy && !preview && <p className="mt-2 text-[12.5px] text-slate-500">{L('Đang đọc file…', '正在读取文件…')}</p>}
+      {error && <p className="mt-2 rounded bg-red-50 px-2 py-1 text-[12.5px] text-red-700">{error}</p>}
+      {preview && (
+        <div className="mt-3 space-y-2">
+          <p className="text-[12.5px] text-slate-700">
+            {L(newCount + ' điểm mới, ' + updCount + ' điểm đã có sẽ cập nhật, ' + preview.readings.length + ' lần đo', newCount + ' 个新测点，' + updCount + ' 个已有测点将更新，' + preview.readings.length + ' 条测温记录')}
+            {preview.points.some((p) => p.defaultLimits) && L(' · ' + preview.points.filter((p) => p.defaultLimits).length + ' điểm dùng ngưỡng mặc định theo loại', ' · ' + preview.points.filter((p) => p.defaultLimits).length + ' 个测点使用默认阈值')}
+          </p>
+          {preview.issues.length > 0 && (
+            <ul className="max-h-32 space-y-0.5 overflow-y-auto rounded border border-amber-200 bg-amber-50 p-2 text-[11.5px] text-amber-900">
+              {preview.issues.map((x, i) => <li key={i}>{x}</li>)}
+            </ul>
+          )}
+          {preview.points.length > 0 && (
+            <div className="max-h-64 overflow-auto rounded-md border border-slate-200">
+              <table className="w-full text-[11.5px]">
+                <thead className="table-head sticky top-0"><tr>
+                  <th>{L('Mã', '编号')}</th><th>{L('Công đoạn', '工序')}</th><th>{L('Loại', '类型')}</th><th>{L('Tên điểm', '名称')}</th><th className="text-right">{L('Ngưỡng', '阈值')}</th><th></th>
+                </tr></thead>
+                <tbody className="table-body">
+                  {preview.points.map((p) => (
+                    <tr key={p.code}>
+                      <td className="whitespace-nowrap font-medium">{p.code}</td>
+                      <td className="whitespace-nowrap">{L(PROCESS_LABEL[p.process as keyof typeof PROCESS_LABEL].vi, PROCESS_LABEL[p.process as keyof typeof PROCESS_LABEL].zh)}</td>
+                      <td className="whitespace-nowrap">{L(COMPONENT_LABEL[p.component].vi, COMPONENT_LABEL[p.component].zh)}</td>
+                      <td className="max-w-[240px]">{L(p.nameVi, p.nameZh)}</td>
+                      <td className={'whitespace-nowrap text-right tabular-nums ' + (p.defaultLimits ? 'text-slate-400' : '')}>{p.warnC} / {p.critC} °C</td>
+                      <td className="whitespace-nowrap text-[10.5px]">{p.exists ? <span className="text-amber-700">{L('cập nhật', '更新')}</span> : <span className="text-emerald-700">{L('mới', '新增')}</span>}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
+      )}
     </Modal>
   )
 }
