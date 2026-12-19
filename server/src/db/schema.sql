@@ -573,3 +573,63 @@ ALTER TABLE sampling_points ADD COLUMN IF NOT EXISTS plan_note TEXT;
 ALTER TABLE oil_samples ADD COLUMN IF NOT EXISTS import_key TEXT;
 ALTER TABLE oil_samples ADD COLUMN IF NOT EXISTS source TEXT;
 CREATE UNIQUE INDEX IF NOT EXISTS uq_oil_samples_import_key ON oil_samples(import_key) WHERE import_key IS NOT NULL;
+
+-- Weekly thermal imaging record per area (热成像检测记录表): week log, findings with fix tracking, yearly plan
+CREATE TABLE IF NOT EXISTS thermal_inspections (
+  id           SERIAL PRIMARY KEY,
+  area         TEXT NOT NULL,
+  year         INTEGER NOT NULL,
+  week         INTEGER NOT NULL,
+  inspected_on DATE,
+  status       TEXT NOT NULL DEFAULT 'DONE',
+  scope        TEXT,
+  inspector    TEXT,
+  high_count   INTEGER,
+  mid_count    INTEGER,
+  note         TEXT,
+  source       TEXT,
+  created_at   TIMESTAMPTZ NOT NULL DEFAULT now(),
+  updated_at   TIMESTAMPTZ NOT NULL DEFAULT now(),
+  UNIQUE (area, year, week)
+);
+
+CREATE TABLE IF NOT EXISTS thermal_findings (
+  id             SERIAL PRIMARY KEY,
+  inspection_id  INTEGER NOT NULL REFERENCES thermal_inspections(id) ON DELETE CASCADE,
+  equipment_code TEXT,
+  equipment      TEXT NOT NULL,
+  location       TEXT,
+  temperature    NUMERIC,
+  detected_on    DATE,
+  photo_before   TEXT,
+  suggestion     TEXT,
+  planned_fix    TEXT,
+  done_on        DATE,
+  recheck_temp   NUMERIC,
+  recheck_text   TEXT,
+  photo_after    TEXT,
+  repair_note    TEXT,
+  cause          TEXT,
+  import_key     TEXT,
+  created_at     TIMESTAMPTZ NOT NULL DEFAULT now(),
+  updated_at     TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE UNIQUE INDEX IF NOT EXISTS uq_thermal_findings_import_key ON thermal_findings(import_key) WHERE import_key IS NOT NULL;
+CREATE INDEX IF NOT EXISTS idx_thermal_findings_inspection ON thermal_findings(inspection_id);
+
+CREATE TABLE IF NOT EXISTS thermal_plan_items (
+  id            SERIAL PRIMARY KEY,
+  area          TEXT NOT NULL,
+  year          INTEGER NOT NULL,
+  department    TEXT,
+  location      TEXT NOT NULL,
+  part          TEXT NOT NULL,
+  cycle_text    TEXT,
+  cycle_weeks   INTEGER,
+  inspector     TEXT,
+  planned_weeks INTEGER[] NOT NULL DEFAULT '{}',
+  done_weeks    INTEGER[] NOT NULL DEFAULT '{}',
+  import_key    TEXT NOT NULL UNIQUE,
+  created_at    TIMESTAMPTZ NOT NULL DEFAULT now(),
+  updated_at    TIMESTAMPTZ NOT NULL DEFAULT now()
+);

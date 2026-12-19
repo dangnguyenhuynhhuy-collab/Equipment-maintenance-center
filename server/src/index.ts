@@ -27,6 +27,7 @@ import vibrationRoutes from './routes/vibration.routes.js'
 import conditionRoutes from './routes/condition.routes.js'
 import maintenanceRoutes from './routes/maintenance.routes.js'
 import oilImportRoutes from './routes/oilImport.routes.js'
+import thermalLogRoutes from './routes/thermalLog.routes.js'
 import maintenanceReportRoutes from './routes/maintenanceReport.routes.js'
 import { seedMaintenance } from './db/seedMaintenance.js'
 
@@ -69,6 +70,7 @@ async function bootstrap(): Promise<void> {
   app.use('/api/vibration', requireAuth, requireCsrf, vibrationRoutes)
   app.use('/api/condition', requireAuth, requireCsrf, conditionRoutes)
   app.use('/api/oil-import', requireAuth, requireCsrf, oilImportRoutes)
+  app.use('/api/thermal-log', requireAuth, requireCsrf, thermalLogRoutes)
   app.use('/api/maintenance/report', requireAuth, requireCsrf, maintenanceReportRoutes)
   app.use('/api/maintenance', requireAuth, requireCsrf, maintenanceRoutes)
 

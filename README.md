@@ -27,6 +27,13 @@ và kế hoạch thay dầu theo chu kỳ (换油周期). Tên file nên có th�
 Máy, điểm lấy mẫu và loại dầu chưa có được tạo mới; dòng nào lệch (độ nhớt ngoài khoảng nhưng ghi 合格, ngày sai năm…) được liệt kê để xem lại.
 Trang **Kế hoạch thay dầu** hiện các điểm quá hạn, sắp đến hạn trong 30 ngày, chưa đến hạn.
 
+### Sổ kiểm tra ảnh nhiệt
+
+Trang **Sổ kiểm tra ảnh nhiệt** → **Nhập file ảnh nhiệt**: chọn file báo cáo nhiệt độ của từng khu vực (mỗi file một khu vực).
+App đọc sheet 概述 (phạm vi từng tuần), 记录表 (tuần không lỗi hoặc từng lỗi: thiết bị, vị trí, nhiệt độ, đề xuất, ngày khắc phục),
+热成像图片 (ảnh dưới hàng 图片编号, gắn vào tuần của file) và sheet kế hoạch năm nếu có (ô tô màu ở hàng 计划 / 实际).
+Trang hiện 52 ô tuần theo màu, ảnh của tuần, danh sách lỗi chưa / đã khắc phục và tỷ lệ làm đúng kế hoạch. Nhập lại cùng file không tạo trùng.
+
 ## Module bảo trì mới / 新增设备保全模块
 
 | Module | Đường dẫn | Nội dung |
