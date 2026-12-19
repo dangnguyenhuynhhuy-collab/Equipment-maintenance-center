@@ -37,6 +37,8 @@ export const MODULES: ModuleDef[] = [
   { path: '/equipment', labelKey: 'nav.equipment', group: 'master', icon: IconEquipment, permission: 'equipment.view', phase: 2, implemented: true },
   { path: '/test-plan', labelKey: 'nav.testPlan', group: 'testing', icon: IconCalendar, permission: 'plan.view', phase: 3, implemented: true },
   { path: '/samples', labelKey: 'nav.sample', group: 'testing', icon: IconFlask, permission: 'sample.view', phase: 3, implemented: true },
+  { path: '/oil-plan', labelKey: 'nav.oilPlan', group: 'testing', icon: IconCalendar, permission: 'plan.view', phase: 3, implemented: true },
+  { path: '/oil-import', labelKey: 'nav.oilImport', group: 'testing', icon: IconFlask, permission: 'result.import', phase: 3, implemented: true },
   { path: '/results', labelKey: 'nav.results', group: 'testing', icon: IconChart, permission: 'result.view', phase: 3, implemented: true },
   { path: '/analysis', labelKey: 'nav.analysis', group: 'analysis', icon: IconChart, permission: 'analysis.view', phase: 4, implemented: true },
   { path: '/abnormality', labelKey: 'nav.abnormality', group: 'analysis', icon: IconWarning, permission: 'abnormality.view', phase: 4, implemented: true },

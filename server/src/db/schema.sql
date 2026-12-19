@@ -562,3 +562,14 @@ CREATE TABLE IF NOT EXISTS breakdown_runtime (
   updated_at       TIMESTAMPTZ NOT NULL DEFAULT now(),
   PRIMARY KEY (month, section)
 );
+
+
+-- Oil files of the lubrication team: change plan per sampling point, imported samples
+ALTER TABLE sampling_points ADD COLUMN IF NOT EXISTS component TEXT;
+ALTER TABLE sampling_points ADD COLUMN IF NOT EXISTS last_oil_change DATE;
+ALTER TABLE sampling_points ADD COLUMN IF NOT EXISTS change_cycle_months INTEGER;
+ALTER TABLE sampling_points ADD COLUMN IF NOT EXISTS next_oil_change DATE;
+ALTER TABLE sampling_points ADD COLUMN IF NOT EXISTS plan_note TEXT;
+ALTER TABLE oil_samples ADD COLUMN IF NOT EXISTS import_key TEXT;
+ALTER TABLE oil_samples ADD COLUMN IF NOT EXISTS source TEXT;
+CREATE UNIQUE INDEX IF NOT EXISTS uq_oil_samples_import_key ON oil_samples(import_key) WHERE import_key IS NOT NULL;

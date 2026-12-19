@@ -19,6 +19,14 @@ Ngày tháng / Tên thiết bị / Vị trí sự cố / Sự cố / Biện phá
 tự sửa ngày bị Excel đảo ngày–tháng, lấy số phút trong file, và lấy giờ máy chạy kế hoạch ở sheet tổng hợp để tính MTBF như báo cáo.
 Xem trước rồi mới lưu; nhập lại cùng file thì các dòng đã có được bỏ qua.
 
+### Nhập file kiểm dầu và kế hoạch thay dầu
+
+Trang **Nhập file kiểm dầu**: chọn một hoặc nhiều file .xlsx cùng lúc. App nhận ba kiểu file theo tiêu đề cột:
+kết quả kiểm dầu hằng tháng (取样点 / 检测时间 / 运动粘度 / 酸值 / 水分 / 闪点), kết quả nhà cung ứng (设备代码 / NAS)
+và kế hoạch thay dầu theo chu kỳ (换油周期). Tên file nên có tháng (vd "10月份…") để app sửa ngày bị đảo ngày–tháng.
+Máy, điểm lấy mẫu và loại dầu chưa có được tạo mới; dòng nào lệch (độ nhớt ngoài khoảng nhưng ghi 合格, ngày sai năm…) được liệt kê để xem lại.
+Trang **Kế hoạch thay dầu** hiện các điểm quá hạn, sắp đến hạn trong 30 ngày, chưa đến hạn.
+
 ## Module bảo trì mới / 新增设备保全模块
 
 | Module | Đường dẫn | Nội dung |

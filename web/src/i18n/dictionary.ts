@@ -20,6 +20,8 @@ export const DICT = {
   'nav.oilMaster': { vi: 'Danh mục dầu', zh: '油品基础资料' },
   'nav.equipment': { vi: 'Thiết bị & điểm lấy mẫu', zh: '设备与取样点' },
   'nav.testPlan': { vi: 'Kế hoạch kiểm nghiệm', zh: '检测计划' },
+  'nav.oilPlan': { vi: 'Kế hoạch thay dầu', zh: '换油计划' },
+  'nav.oilImport': { vi: 'Nhập file kiểm dầu', zh: '导入油品检测文件' },
   'nav.sample': { vi: 'Quản lý mẫu dầu', zh: '油样管理' },
   'nav.results': { vi: 'Kết quả kiểm nghiệm', zh: '检测结果' },
   'nav.analysis': { vi: 'Phân tích tình trạng dầu', zh: '油品状态分析' },

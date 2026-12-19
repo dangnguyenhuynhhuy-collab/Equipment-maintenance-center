@@ -66,7 +66,7 @@ type ColumnMap = {
 const CJK = /[\u3400-\u9fff\uf900-\ufaff]/
 const CODE = /^[A-Za-z]{1,4}\d{3,5}[A-Za-z]?$/
 
-function cellText(value: unknown): string {
+export function cellText(value: unknown): string {
   if (value === null || value === undefined) return ''
   if (value instanceof Date) return value.toISOString()
   if (typeof value === 'object') {
@@ -80,7 +80,7 @@ function cellText(value: unknown): string {
   return String(value)
 }
 
-function cellRaw(value: unknown): unknown {
+export function cellRaw(value: unknown): unknown {
   if (value && typeof value === 'object' && !(value instanceof Date)) {
     const v = value as Record<string, unknown>
     if ('result' in v) return v.result
@@ -90,7 +90,7 @@ function cellRaw(value: unknown): unknown {
   return value
 }
 
-const clean = (s: string) => s.replace(/\s+/g, ' ').trim()
+export const clean = (s: string) => s.replace(/\s+/g, ' ').trim()
 
 /** "塑料齿轮缠胶 Su quấn nhông nhựa" -> { zh: "塑料齿轮缠胶", vi: "Su quấn nhông nhựa" } */
 export function splitBilingual(text: string): { vi: string; zh: string | null } {
@@ -183,7 +183,7 @@ function timeMinutes(raw: unknown): number | null {
   return h * 60 + m
 }
 
-function toNumber(raw: unknown): number | null {
+export function toNumber(raw: unknown): number | null {
   if (typeof raw === 'number' && Number.isFinite(raw)) return raw
   const s = clean(cellText(raw)).replace(',', '.')
   if (!s) return null
