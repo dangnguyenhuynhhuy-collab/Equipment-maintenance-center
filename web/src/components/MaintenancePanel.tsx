@@ -57,7 +57,7 @@ export function MaintenancePanel() {
         {cur && (
           <Link to="/breakdowns" className="rounded-lg border border-slate-200 p-3 hover:shadow-sm">
             <p className="text-xs text-slate-500">MTTR / MTBF</p>
-            <p className="mt-1 text-sm font-semibold text-navy-900">{cur.mttr === null ? '—' : fmt(cur.mttr) + ' h'} / {cur.mtbf === null ? '—' : cur.mtbf.toLocaleString() + ' h'}</p>
+            <p className="mt-1 text-sm font-semibold text-navy-900">{cur.mttr === null ? '—' : fmt(cur.mttr) + ' min'} / {cur.mtbf === null ? '—' : cur.mtbf.toLocaleString() + ' h'}</p>
           </Link>
         )}
       </div>

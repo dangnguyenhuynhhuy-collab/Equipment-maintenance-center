@@ -539,3 +539,26 @@ CREATE TABLE IF NOT EXISTS breakdowns (
   CHECK (ended_at IS NULL OR ended_at >= started_at)
 );
 CREATE INDEX IF NOT EXISTS idx_breakdowns_started ON breakdowns(started_at);
+
+-- Breakdowns imported from the sections' monthly MTTR/MTBF workbooks.
+-- The machine may not exist in the equipment master, so its code and name are kept as text.
+ALTER TABLE breakdowns ALTER COLUMN equipment_id DROP NOT NULL;
+ALTER TABLE breakdowns ADD COLUMN IF NOT EXISTS asset_code TEXT;
+ALTER TABLE breakdowns ADD COLUMN IF NOT EXISTS asset_name TEXT;
+ALTER TABLE breakdowns ADD COLUMN IF NOT EXISTS location TEXT;
+ALTER TABLE breakdowns ADD COLUMN IF NOT EXISTS section TEXT;
+ALTER TABLE breakdowns ADD COLUMN IF NOT EXISTS note TEXT;
+ALTER TABLE breakdowns ADD COLUMN IF NOT EXISTS import_key TEXT;
+CREATE UNIQUE INDEX IF NOT EXISTS uq_breakdowns_import_key ON breakdowns(import_key) WHERE import_key IS NOT NULL;
+
+-- Planned running hours per section and month (summary sheet of the workbook),
+-- used for MTBF = planned running hours / breakdowns, as in the sections' report.
+CREATE TABLE IF NOT EXISTS breakdown_runtime (
+  month            TEXT NOT NULL CHECK (month ~ '^[0-9]{4}-[0-9]{2}$'),
+  section          TEXT NOT NULL,
+  runtime_hours    NUMERIC(14,2) NOT NULL CHECK (runtime_hours > 0),
+  reported_count   INTEGER,
+  reported_minutes NUMERIC(14,1),
+  updated_at       TIMESTAMPTZ NOT NULL DEFAULT now(),
+  PRIMARY KEY (month, section)
+);

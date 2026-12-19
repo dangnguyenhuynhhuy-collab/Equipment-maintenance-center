@@ -36,6 +36,8 @@ export const config = {
   nodeEnv: process.env.NODE_ENV || 'development',
   isProduction: process.env.NODE_ENV === 'production',
   port: Number(process.env.PORT || 3001),
+  // time zone of the plant: month boundaries of breakdowns and KPI
+  plantTz: process.env.PLANT_TZ || 'Asia/Ho_Chi_Minh',
   // number of reverse proxies in front of the app (Caddy / Nginx / platform).
   // 0 = the app is reached directly, X-Forwarded-For is then ignored.
   trustProxy: Number(process.env.TRUST_PROXY ?? 1),

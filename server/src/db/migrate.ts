@@ -86,7 +86,7 @@ export async function runMigration(): Promise<void> {
     'equipment', 'sampling_points', 'oil_master', 'oil_standards', 'test_plans',
     'oil_samples', 'laboratory_results', 'result_revisions', 'abnormality_records',
     'corrective_actions', 'attachments', 'audit_logs', 'ai_analysis_history',
-    'system_settings', 'process_thermal_points', 'process_thermal_readings', 'breakdowns'
+    'system_settings', 'process_thermal_points', 'process_thermal_readings', 'breakdowns', 'breakdown_runtime'
   ]
   const rows = await db.query(
     'SELECT table_name FROM information_schema.tables WHERE table_schema = $1',

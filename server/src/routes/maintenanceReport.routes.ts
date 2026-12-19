@@ -6,7 +6,8 @@ import { asyncHandler } from '../middleware/error.js'
 import { requirePermission } from '../middleware/rbac.js'
 import { PERMISSIONS } from '../lib/permissions.js'
 import { buildVibrationOverview } from './vibration.routes.js'
-import { buildKpi, levelOf, listBreakdowns, PROCESSES, todayIso, type Level } from './maintenance.routes.js'
+import { config } from '../config.js'
+import { buildKpi, levelOf, listBreakdowns, PROCESSES, sectionStats, todayIso, type Level } from './maintenance.routes.js'
 
 /**
  * Monthly maintenance report / 设备保全月报 (Vietnamese and Chinese side by side).
@@ -126,6 +127,7 @@ export async function buildMonthlyReport(month: string) {
 
   // --- breakdowns and KPI -----------------------------------------------------
   const breakdowns = await listBreakdowns(month)
+  const sections = await sectionStats(month)
   const kpi = await buildKpi(month, 6)
   const cur = kpi.months[kpi.months.length - 1]
 
@@ -160,6 +162,7 @@ export async function buildMonthlyReport(month: string) {
     thermal,
     vibration,
     breakdowns,
+    sections,
     kpi: kpi.months,
     plan,
     sources: [
@@ -169,6 +172,9 @@ export async function buildMonthlyReport(month: string) {
     ]
   }
 }
+
+/** ISO instant -> 'YYYY-MM-DD HH:MM' in plant time. */
+const local = (iso: string) => new Date(iso).toLocaleString('sv-SE', { timeZone: config.plantTz }).slice(0, 16)
 
 const query = z.object({
   month: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/, 'Tháng không hợp lệ / 月份无效').optional(),
@@ -227,7 +233,7 @@ router.get(
       [T('Điểm rung cấp C / D', '振动 C / D 级'), s.vibrationC + ' / ' + s.vibrationD],
       [T('Số sự cố', '故障次数'), s.breakdowns],
       [T('Giờ sửa chữa', '维修小时'), s.repairHours],
-      ['MTTR (h)', fmt(s.mttr)],
+      [T('MTTR (phút)', 'MTTR（分钟）'), fmt(s.mttr)],
       ['MTBF (h)', fmt(s.mtbf)]
     ])
     sheet(N('Ảnh nhiệt', '红外热像'), [
@@ -242,10 +248,16 @@ router.get(
     sheet(N('Rung động', '振动'), [
       ['Máy', '设备', 18], ['Vị trí', '部位', 22], ['Ngày', '日期', 12], ['Max (mm/s)', '最大值 (mm/s)', 14], ['Cấp', '等级', 8], ['Thay đổi %', '变化 %', 12], ['Đề xuất', '建议', 46]
     ], r.vibration.map((v) => [v.machineCode, v.position, v.date ?? '', v.max, v.grade, v.changePct ?? '—', T(v.actionVi, v.actionZh)]))
+    if (r.sections.length > 1 || (r.sections[0] && r.sections[0].section !== '—')) {
+      sheet(N('Theo khoa', '按科室'), [
+        ['Khoa', '科室', 14], ['Sự cố', '故障次数', 10], ['Phút sửa', '故障时间 (min)', 14], ['MTTR (phút)', 'MTTR (min)', 12],
+        ['Giờ chạy kế hoạch', '计划开动时间 (h)', 18], ['MTBF (h)', 'MTBF (h)', 12]
+      ], r.sections.map((x) => [x.section, x.breakdowns, x.minutes, x.mttr ?? '—', x.runtimeHours ?? '—', x.mtbf ?? '—']))
+    }
     sheet(N('Sự cố', '故障'), [
-      ['Mã', '编号', 16], ['Thiết bị', '设备', 16], ['Bắt đầu', '开始', 18], ['Kết thúc', '结束', 18], ['Giờ sửa', '维修小时', 10], ['Nguyên nhân', '原因', 36], ['Xử lý', '处理', 36]
-    ], r.breakdowns.map((b) => [b.code, b.equipmentCode, b.startedAt.slice(0, 16).replace('T', ' '), b.endedAt ? b.endedAt.slice(0, 16).replace('T', ' ') : '—', b.repairHours ?? '—', T(b.causeVi, b.causeZh ?? b.causeVi), b.actionVi ? T(b.actionVi, b.actionZh ?? b.actionVi) : '']))
-    sheet('KPI', [['Tháng', '月份', 10], ['Sự cố', '故障', 10], ['Giờ sửa', '维修小时', 12], ['MTTR (h)', 'MTTR (h)', 12], ['MTBF (h)', 'MTBF (h)', 12]],
+      ['Mã', '编号', 16], ['Khoa', '科室', 12], ['Thiết bị', '设备', 16], ['Bắt đầu', '开始', 18], ['Kết thúc', '结束', 18], ['Giờ sửa', '维修小时', 10], ['Nguyên nhân', '原因', 36], ['Xử lý', '处理', 36]
+    ], r.breakdowns.map((b) => [b.code, b.section ?? '', b.equipmentCode, local(b.startedAt), b.endedAt ? local(b.endedAt) : '—', b.repairHours ?? '—', T(b.causeVi, b.causeZh ?? b.causeVi), b.actionVi ? T(b.actionVi, b.actionZh ?? b.actionVi) : '']))
+    sheet('KPI', [['Tháng', '月份', 10], ['Sự cố', '故障', 10], ['Giờ sửa', '维修小时', 12], ['MTTR (phút)', 'MTTR (min)', 12], ['MTBF (h)', 'MTBF (h)', 12]],
       r.kpi.map((k) => [k.month, k.breakdowns, k.repairHours, k.mttr ?? '—', k.mtbf ?? '—']))
     sheet(N('Kế hoạch tháng tới', '下月计划'), [['STT', '序号', 6], ['Nội dung', '内容', 90]], r.plan.map((p, i) => [i + 1, T(p.vi, p.zh)]))
     sheet(N('Nguồn số liệu', '数据来源'), [['Ghi chú', '说明', 110]], r.sources.map((x) => [x]))

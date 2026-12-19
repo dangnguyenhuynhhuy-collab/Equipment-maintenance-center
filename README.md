@@ -11,6 +11,14 @@ Hệ thống quản lý bảo trì thiết bị cho nhà máy sản xuất lốp
 1. Bấm đúp `cai-dat.bat` (lần đầu, cần mạng): tải thư viện và tạo cơ sở dữ liệu.
 2. Bấm đúp `chay-app.bat` mỗi khi dùng: app mở ở http://localhost:5173, không cần mạng.
 
+
+### Nhập sự cố hàng loạt từ file MTTR/MTBF
+
+Trang **Sự cố & MTTR / MTBF** → **Nhập từ Excel**: chọn file .xlsx hằng tháng của các khoa (mỗi sheet một khoa, có bảng
+Ngày tháng / Tên thiết bị / Vị trí sự cố / Sự cố / Biện pháp / Thời gian bắt đầu / kết thúc / số phút). App đọc cột theo tên tiêu đề,
+tự sửa ngày bị Excel đảo ngày–tháng, lấy số phút trong file, và lấy giờ máy chạy kế hoạch ở sheet tổng hợp để tính MTBF như báo cáo.
+Xem trước rồi mới lưu; nhập lại cùng file thì các dòng đã có được bỏ qua.
+
 ## Module bảo trì mới / 新增设备保全模块
 
 | Module | Đường dẫn | Nội dung |
