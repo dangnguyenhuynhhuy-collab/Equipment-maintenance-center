@@ -162,7 +162,7 @@ export function Thermal() {
   return (
     <div>
       <PageHeader
-        title={L('Ảnh nhiệt', '热成像检测')}
+        title={L('Nhiệt độ điểm dầu', '油样点温度检测')}
         subtitle={L('Nhiệt độ tại điểm lấy mẫu dầu của hộp số giảm tốc và trạm thủy lực', '减速机与液压站油品取样点温度')}
         actions={
           <button type="button" className="btn-ghost" onClick={() => setLimitsOpen(true)}>

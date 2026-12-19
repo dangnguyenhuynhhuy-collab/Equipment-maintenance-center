@@ -56,7 +56,7 @@ export function TopBar({
       <div className="min-w-0 flex-1">
         <h2 className="truncate text-[15px] font-semibold text-navy-900">{title}</h2>
         <p className="hidden truncate text-xs text-slate-500 sm:block">
-          {language === 'zh' ? '工业润滑油状态管理系统' : 'Hệ thống Quản lý Chất lượng Dầu Bôi Trơn'}
+          {language === 'zh' ? '设备保全管理系统' : 'Hệ thống quản lý bảo trì thiết bị'}
         </p>
       </div>
 

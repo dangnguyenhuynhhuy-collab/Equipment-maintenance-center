@@ -26,7 +26,7 @@ export const DICT = {
   'nav.abnormality': { vi: 'Bất thường & xử lý', zh: '异常跟踪处理' },
   'nav.trend': { vi: 'Phân tích xu hướng', zh: '趋势分析' },
   'nav.vibration': { vi: 'Rung động', zh: '振动检测' },
-  'nav.thermal': { vi: 'Ảnh nhiệt', zh: '热成像' },
+  'nav.thermal': { vi: 'Nhiệt độ điểm dầu', zh: '油样点温度' },
   'nav.condition': { vi: 'Tình trạng hộp số', zh: '齿轮箱状态' },
   'nav.report': { vi: 'Trung tâm báo cáo', zh: '报表中心' },
   'nav.admin': { vi: 'Quản trị hệ thống', zh: '系统管理' },

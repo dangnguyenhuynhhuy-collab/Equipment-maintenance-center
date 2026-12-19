@@ -160,6 +160,18 @@ const writeJson = (name, data) => {
     ['/api/master-data/import/template/result', 'oac-template-result.xlsx', 'master-data/import/template/result']
   ]
 
+  // ---- Vibration, oil-point temperature, gearbox condition / 振动、油样点温度、齿轮箱状态 ----
+  await (async () => {
+    for (const [url, name, key] of [
+      ['/api/vibration/overview', 'vibration-overview.json', 'vibration/overview'],
+      ['/api/condition', 'condition.json', 'condition'],
+      ['/api/condition/thermal/overview', 'condition-thermal-overview.json', 'condition/thermal/overview']
+    ]) {
+      const res = await call('GET', url)
+      if (res.status === 200) { writeJson(name, res.data); routes[key] = 'demo/' + name } else console.log('  SKIP', url, res.status)
+    }
+  })()
+
   // ---- Equipment maintenance modules / 设备保全模块 ----
   const today = new Date()
   const ym = (d) => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0')
