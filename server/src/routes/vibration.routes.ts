@@ -274,8 +274,16 @@ const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 20 
 /** Department for a machine seen for the first time, from the sheet it is on. */
 const DEFAULT_DEPT: [RegExp, string][] = [
   [/炼胶|密炼/, 'TBR-MIX'],
-  [/压出|挤出|压延/, 'TBR-EXT']
+  [/压出|挤出|压延/, 'TBR-PREP'],
+  [/成型/, 'TBR-BLD'],
+  [/硫化/, 'TBR-VULC']
 ]
+const DEPT_NAMES: Record<string, { vi: string; zh: string }> = {
+  'TBR-MIX': { vi: 'TBR Luyện su', zh: 'TBR 密炼' },
+  'TBR-PREP': { vi: 'TBR Ép đùn - chuẩn bị', zh: 'TBR 压出' },
+  'TBR-BLD': { vi: 'TBR Thành hình', zh: 'TBR 成型' },
+  'TBR-VULC': { vi: 'TBR Lưu hóa', zh: 'TBR 硫化' }
+}
 
 type Plan = Awaited<ReturnType<typeof planImport>>
 
@@ -368,24 +376,36 @@ router.post(
   asyncHandler(async (req, res) => {
     const { fileName, parsed } = await readUpload(req)
     const plan = await planImport(parsed.groups)
-    const factory = await db.query("SELECT id FROM factories WHERE code = 'TBR'")
-    const depts = await db.query('SELECT id, code FROM departments')
-    const deptId = new Map(depts.map((d) => [String(d.code), Number(d.id)]))
     let created = 0
     let written = 0
     await db.transaction(async (tx) => {
+      // the factory and the departments a new machine goes to are created when missing
+      let factoryRows = await tx.query("SELECT id FROM factories WHERE code = 'TBR'")
+      if (!factoryRows.length) factoryRows = await tx.query("INSERT INTO factories (code, name_vi, name_zh) VALUES ('TBR','TBR','TBR') RETURNING id")
+      const factoryId = Number(factoryRows[0].id)
+      const depts = await tx.query('SELECT id, code FROM departments')
+      const deptId = new Map(depts.map((d) => [String(d.code), Number(d.id)]))
+      const createdByKey = new Map<string, number>()
+      const ensureDept = async (code: string): Promise<number> => {
+        const known = deptId.get(code)
+        if (known) return known
+        const n = DEPT_NAMES[code] ?? { vi: code, zh: code }
+        const ins = await tx.query('INSERT INTO departments (code, name_vi, name_zh, factory_id) VALUES ($1,$2,$3,$4) RETURNING id', [code, n.vi, n.zh, factoryId])
+        deptId.set(code, Number(ins[0].id))
+        return Number(ins[0].id)
+      }
       const machines = new Map<string, { code: string; vi: string; zh: string; factoryId: number; departmentId: number }>()
       for (const [k, p] of plan.machineByKey) {
         machines.set(k, { code: String(p.machine_code), vi: String(p.machine_name_vi ?? ''), zh: String(p.machine_name_zh ?? ''), factoryId: Number(p.factory_id), departmentId: Number(p.department_id) })
       }
       for (const g of parsed.groups) {
-        let pointId = plan.byKey.get(g.sourceKey)?.id as number | undefined
+        let pointId = (plan.byKey.get(g.sourceKey)?.id as number | undefined) ?? createdByKey.get(g.sourceKey)
         if (!pointId) {
           let m = machines.get(g.machineKey)
           if (!m) {
-            const dcode = DEFAULT_DEPT.find(([rx]) => rx.test(g.sheet))?.[1] ?? 'TBR-EXT'
+            const dcode = DEFAULT_DEPT.find(([rx]) => rx.test(g.sheet))?.[1] ?? 'TBR-PREP'
             const n = await tx.query("SELECT COUNT(DISTINCT machine_code)::int AS c FROM vibration_points WHERE machine_code LIKE $1", [dcode + '-M%'])
-            m = { code: dcode + '-M' + String(Number(n[0].c) + 1).padStart(2, '0'), vi: g.machineNameZh, zh: g.machineNameZh, factoryId: Number(factory[0]?.id), departmentId: deptId.get(dcode)! }
+            m = { code: dcode + '-M' + String(Number(n[0].c) + 1).padStart(2, '0'), vi: g.machineNameZh, zh: g.machineNameZh, factoryId, departmentId: await ensureDept(dcode) }
             machines.set(g.machineKey, m)
           }
           const seq = await tx.query('SELECT COUNT(*)::int AS c FROM vibration_points WHERE machine_code = $1', [m.code])
@@ -395,6 +415,7 @@ router.post(
               'Tạo từ file ' + fileName + '; chưa gắn điểm dầu / 未关联油品点']
           )
           pointId = Number(rows[0].id)
+          createdByKey.set(g.sourceKey, pointId)
           created += 1
         }
         for (const r of g.readings) {
