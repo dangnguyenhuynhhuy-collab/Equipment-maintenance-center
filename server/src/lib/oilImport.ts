@@ -115,7 +115,8 @@ function oilFromRange(range: [number, number] | null): OilKey | null {
 }
 
 function oilFromText(text: string, fallback: 'GEAR' | 'HYD'): OilKey | null {
-  const m = text.match(/\b(32|46|68|100|150|220|320|460|680)\b/)
+  // "VG320" has no word boundary before the number, so only digits around it are excluded
+  const m = text.match(/(?:^|[^0-9.])(32|46|68|100|150|220|320|460|680)(?![0-9])/)
   if (!m) return null
   const grade = Number(m[1])
   const kind = /gear|齿轮|hộp số|减速/i.test(text) ? 'GEAR' : /tellus|液压|thủy lực|hydraulic|S2 MX/i.test(text) ? 'HYD' : grade <= 100 ? 'HYD' : fallback
@@ -206,6 +207,7 @@ const RESULT_RULES: Record<string, (t: string) => boolean> = {
   water: (t) => t.includes('水分'),
   flashStd: (t) => t.includes('闪点标准'),
   flash: (t) => t.includes('闪点'),
+  oil: (t) => t.includes('油品'),
   conclusion: (t) => t.includes('结论')
 }
 
@@ -297,10 +299,12 @@ export async function parseOilWorkbook(buffer: Buffer, opts: { fileName?: string
         const code = tx('point')
         const visc = toNumber(at('visc'))
         if (!code || visc === null) return
+        // example rows of the blank template
+        if (/^VD-\d+$/i.test(code)) return
         const issues: string[] = []
         const region = tx('region')
         const range = parseRange(tx('range'))
-        let oil = oilFromRange(range) ?? oilFromText(sheet, 'GEAR')
+        let oil = oilFromRange(range) ?? oilFromText(tx('oil'), 'GEAR') ?? oilFromText(sheet, 'GEAR')
         // a range written for another grade (320 oil measured against 198–242) follows the measurement
         if (oil && range && Math.abs(visc - oil.grade) / oil.grade > 0.2) {
           const byValue = oilFromRange([visc * 0.9, visc * 1.1])
@@ -339,7 +343,7 @@ export async function parseOilWorkbook(buffer: Buffer, opts: { fileName?: string
           factory: factoryOf(region, sheet, opts.fileName ?? ''),
           process: processOf(region, equipmentCode),
           equipmentCode, pointVi: pos.vi.slice(0, 200), pointZh: pos.zh ? pos.zh.slice(0, 200) : null,
-          oil, oilProduct: null, fillDate, testDate, values, viscRange: range, conclusion, notes: null, issues
+          oil, oilProduct: tx('oil').slice(0, 200) || null, fillDate, testDate, values, viscRange: range, conclusion, notes: null, issues
         })
         count++
       } else if (kind === 'PLAN') {
@@ -428,4 +432,65 @@ export async function parseOilWorkbook(buffer: Buffer, opts: { fileName?: string
     out.sheets.push({ name: sheet, kind, rows: count })
   })
   return out
+}
+
+const AREAS = ['TBR Luyện su 密炼', 'TBR Ép đùn 压出', 'TBR Thành hình 成型', 'TBR Lưu hóa 硫化', 'PCR Luyện su 密炼', 'PCR Ép đùn 压出', 'PCR Thành hình 成型', 'PCR Lưu hóa 硫化']
+const OILS = ['Dầu thủy lực VG32 液压油', 'Dầu thủy lực VG46 液压油', 'Dầu thủy lực VG68 液压油', 'Dầu hộp số VG150 齿轮油', 'Dầu hộp số VG220 齿轮油', 'Dầu hộp số VG320 齿轮油', 'Dầu hộp số VG460 齿轮油', 'Dầu hộp số VG680 齿轮油']
+
+/**
+ * Blank template for oil results and the oil change plan / 油品检测结果及换油计划模板.
+ * Headers carry the same Chinese keywords as the team's files, so the same import reads it.
+ * The example rows use made-up codes (VD-…) and are skipped on import.
+ */
+export async function buildOilTemplate(): Promise<Buffer> {
+  const wb = new ExcelJS.Workbook()
+  const head = (ws: ExcelJS.Worksheet, titles: string[], widths: number[]) => {
+    ws.addRow(titles)
+    const h = ws.getRow(1)
+    h.font = { bold: true, color: { argb: 'FFFFFFFF' } }
+    h.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF1F3A5F' } }
+    h.alignment = { wrapText: true, vertical: 'middle' }
+    h.height = 34
+    widths.forEach((w, i) => { ws.getColumn(i + 1).width = w })
+    ws.views = [{ state: 'frozen', ySplit: 1 }]
+  }
+  const list = (items: string[]) => '"' + items.join(',') + '"'
+
+  const res = wb.addWorksheet('Kết quả kiểm dầu 检测结果')
+  head(res, ['Khu vực 区域', 'Mã máy 取样点', 'Vị trí lấy dầu 取油部位', 'Loại dầu 油品', 'Ngày châm dầu 加油时间', 'Ngày kiểm tra 检测时间',
+    'Độ nhớt 40°C (mm²/s) 运动粘度', 'Khoảng độ nhớt đạt 粘度达标范围', 'Axit TAN (mgKOH/g) 酸值', 'Nước (%) 水分', 'Điểm chớp cháy (°C) 闪点', 'Kết luận 结论'],
+  [20, 14, 26, 26, 14, 14, 16, 16, 14, 11, 14, 12])
+  res.addRow(['TBR Luyện su 密炼', 'VD-01', 'Hộp giảm tốc 减速机', 'Dầu hộp số VG220 齿轮油', new Date(Date.UTC(2026, 0, 5)), new Date(Date.UTC(2026, 5, 10)), 221.5, '198-242', 0.12, 0.02, 230, '合格'])
+  res.addRow(['PCR Lưu hóa 硫化', 'VD-02', 'Thùng dầu thủy lực 液压油箱', 'Dầu thủy lực VG46 液压油', '', new Date(Date.UTC(2026, 5, 10)), 45.8, '41.4-50.6', 0.08, '', 220, '合格'])
+  for (let r = 2; r <= 1000; r++) {
+    res.getCell(r, 1).dataValidation = { type: 'list', allowBlank: true, formulae: [list(AREAS)] }
+    res.getCell(r, 4).dataValidation = { type: 'list', allowBlank: true, formulae: [list(OILS)] }
+    res.getCell(r, 12).dataValidation = { type: 'list', allowBlank: true, formulae: ['"合格,不合格"'] }
+  }
+  res.getColumn(5).numFmt = 'dd/mm/yyyy'
+  res.getColumn(6).numFmt = 'dd/mm/yyyy'
+
+  const plan = wb.addWorksheet('Kế hoạch thay dầu 换油计划')
+  head(plan, ['Công đoạn 工序', 'Mã thiết bị 设备名称', 'Bộ phận 大部件', 'Loại 中部件', 'Ngày thay dầu gần nhất 加油时间', 'Chu kỳ 换油周期'], [20, 16, 30, 20, 18, 14])
+  plan.addRow(['TBR Luyện su 密炼', 'VD-01', 'Hộp giảm tốc trục chính 主减速机', 'Hộp giảm tốc 减速机', new Date(Date.UTC(2026, 0, 5)), '12 tháng'])
+  plan.addRow(['PCR Lưu hóa 硫化', 'VD-02', 'Trạm thủy lực 液压站', 'Thủy lực 液压', new Date(Date.UTC(2026, 2, 1)), '6 tháng'])
+  for (let r = 2; r <= 1000; r++) {
+    plan.getCell(r, 1).dataValidation = { type: 'list', allowBlank: true, formulae: [list(AREAS)] }
+    plan.getCell(r, 4).dataValidation = { type: 'list', allowBlank: true, formulae: ['"Hộp giảm tốc 减速机,Thủy lực 液压,Khác 其他"'] }
+    plan.getCell(r, 6).dataValidation = { type: 'list', allowBlank: true, formulae: ['"3 tháng,6 tháng,12 tháng,24 tháng"'] }
+  }
+  plan.getColumn(5).numFmt = 'dd/mm/yyyy'
+
+  const guide = wb.addWorksheet('Hướng dẫn 说明')
+  guide.getColumn(1).width = 120
+  for (const line of [
+    'Hai dòng mã VD-01, VD-02 là ví dụ, app tự bỏ qua khi nhập. Bạn có thể xoá hoặc ghi đè lên chúng.',
+    'Sheet "Kết quả kiểm dầu": mỗi dòng một mẫu dầu. Bắt buộc có Mã máy, Ngày kiểm tra và Độ nhớt.',
+    'Loại dầu hoặc Khoảng độ nhớt đạt: điền một trong hai để app biết cấp dầu (VG). Ngày ghi dạng ngày/tháng/năm.',
+    'Khu vực: chọn TBR hoặc PCR và công đoạn trong danh sách. Máy chưa có trong app sẽ được tạo mới khi nhập.',
+    'Sheet "Kế hoạch thay dầu": mỗi dòng một bộ phận cần thay dầu, app tự tính ngày thay kế tiếp theo chu kỳ.',
+    'Không cần điền cả hai sheet: có sheet nào thì app nhập sheet đó. Nhập trong app ở trang Nhập file kiểm dầu.',
+    '示例行（VD-01、VD-02）导入时自动跳过。检测结果表每行一个油样，必填设备、检测日期和运动粘度；换油计划表每行一个部件。'
+  ]) guide.addRow([line])
+  return Buffer.from(await wb.xlsx.writeBuffer())
 }

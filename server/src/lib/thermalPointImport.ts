@@ -137,6 +137,7 @@ export async function parseThermalPointWorkbook(buffer: Buffer): Promise<PointIm
   const issues: string[] = []
   const seen = new Set<string>()
   const seenReading = new Set<string>()
+  let blankTemp = 0
 
   wb.eachSheet((ws) => {
     const ph = findHeader(ws, POINT_RULES, ['code', 'process', 'nameVi'])
@@ -188,10 +189,11 @@ export async function parseThermalPointWorkbook(buffer: Buffer): Promise<PointIm
       const code = text(g(row, 'code')).toUpperCase()
       if (!code) continue
       const where = ws.name + ' · dòng ' + r + ' (' + code + ')'
-      const date = toDate(g(row, 'date'))
       const temp = toNum(g(row, 'temp'))
+      if (temp === null && !text(g(row, 'temp'))) { blankTemp++; continue }
+      const date = toDate(g(row, 'date'))
       if (!date) { issues.push(where + ': không đọc được ngày đo / 无法识别日期'); continue }
-      if (temp === null) { issues.push(where + ': thiếu nhiệt độ / 缺少温度'); continue }
+      if (temp === null) { issues.push(where + ': không đọc được nhiệt độ "' + text(g(row, 'temp')) + '" / 温度无法识别'); continue }
       if (temp < -30 || temp > 400) { issues.push(where + ': nhiệt độ ngoài khoảng / 温度超出范围'); continue }
       const key = code + '|' + date
       if (seenReading.has(key)) { issues.push(where + ': trùng điểm và ngày đo, lấy dòng sau / 同一测点同一日期重复，取后者') ; const i = readings.findIndex((x) => x.code + '|' + x.date === key); readings.splice(i, 1) }
@@ -199,6 +201,7 @@ export async function parseThermalPointWorkbook(buffer: Buffer): Promise<PointIm
       readings.push({ rowNo: r, code, date, tempMax: temp, tempAmbient: toNum(g(row, 'ambient')), note: text(g(row, 'note')).slice(0, 500) || null })
     }
   })
+  if (blankTemp) issues.push(blankTemp + ' dòng chưa điền nhiệt độ, bỏ qua / ' + blankTemp + ' 行未填温度，已跳过')
   if (!points.length && !readings.length && !issues.length) issues.push('Không tìm thấy bảng điểm đo hoặc kết quả đo theo file mẫu / 未找到测温点或测温记录表')
   return { points, readings, issues }
 }
@@ -239,8 +242,71 @@ export async function buildThermalPointTemplate(): Promise<Buffer> {
     'Khu vực: nhóm điểm đo khi nhập kết quả hằng tuần (vd một khoa hay một xưởng).',
     'Mã thiết bị: không bắt buộc; nếu trùng mã thiết bị trong Danh mục thiết bị thì app tự liên kết.',
     'Sheet "Kết quả đo": mỗi dòng một lần đo của một điểm trong một ngày. Đo lại cùng ngày thì app cập nhật số mới.',
-    'Ảnh nhiệt vẫn đính kèm trong app ở từng lần đo.',
+    'Nhập kết quả hằng tuần: trong app bấm "Nhập kết quả từ Excel" để tải file mẫu có sẵn các điểm đo của khu vực, chỉ cần điền nhiệt độ.',
     '“测温点”表：每行一个测温点，已有编号将更新。“测温记录”表：每行一个测点一天的测量值，同日重复则更新。'
+  ]) guide.addRow([line])
+  return Buffer.from(await wb.xlsx.writeBuffer())
+}
+
+export type TemplatePoint = { code: string; area: string | null; machineCode: string | null; nameVi: string; nameZh: string; warnC: number; critC: number; lastTemp: number | null; lastDate: string | null }
+
+/**
+ * Result sheet for one round / 测温结果录入模板: the fixed points of an area are listed,
+ * the inspector only fills the temperature (and ambient / note if any), then imports the file back.
+ * Built from the points stored in the app, so it holds no data of its own.
+ */
+export async function buildThermalReadingTemplate(points: TemplatePoint[], date: string, areaLabel: string | null): Promise<Buffer> {
+  const wb = new ExcelJS.Workbook()
+  const ws = wb.addWorksheet('Kết quả đo 测温记录')
+  const titles = ['Mã điểm 测点编号', 'Khu vực 区域', 'Máy 机台', 'Vị trí đo 测量位置', 'Cảnh báo °C 警告', 'Nguy hiểm °C 危险', 'Lần trước 上次',
+    'Ngày đo 测量日期', 'Nhiệt độ max °C 最高温度', 'Nhiệt độ môi trường °C 环境温度', 'Ghi chú 备注']
+  ws.addRow(titles)
+  const h = ws.getRow(1)
+  h.font = { bold: true, color: { argb: 'FFFFFFFF' } }
+  h.alignment = { wrapText: true, vertical: 'middle' }
+  h.height = 34
+  titles.forEach((_, i) => {
+    h.getCell(i + 1).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: i >= 7 ? 'FF0F766E' : 'FF1F3A5F' } }
+  })
+  ;[14, 16, 12, 44, 10, 10, 18, 13, 14, 16, 30].forEach((w, i) => { ws.getColumn(i + 1).width = w })
+  ws.views = [{ state: 'frozen', ySplit: 1, xSplit: 1 }]
+  const [y, m, d] = date.split('-').map(Number)
+  const day = new Date(Date.UTC(y, m - 1, d))
+  const input: ExcelJS.Fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFFF8DC' } }
+  points.forEach((p, i) => {
+    const r = ws.addRow([
+      p.code, p.area ?? '', p.machineCode ?? '', p.nameVi === p.nameZh ? p.nameVi : p.nameVi + ' / ' + p.nameZh, p.warnC, p.critC,
+      p.lastTemp !== null ? p.lastTemp + ' °C · ' + (p.lastDate ?? '') : '', day, null, null, ''
+    ])
+    r.getCell(8).numFmt = 'dd/mm/yyyy'
+    for (const c of [8, 9, 10, 11]) r.getCell(c).fill = input
+    for (const c of [9, 10]) {
+      r.getCell(c).numFmt = '0.0'
+      r.getCell(c).dataValidation = { type: 'decimal', operator: 'between', allowBlank: true, formulae: [-30, 400], showErrorMessage: true, errorTitle: 'Nhiệt độ', error: 'Nhập số từ -30 đến 400 / 请输入 -30 至 400 的数字' }
+    }
+    r.getCell(4).alignment = { wrapText: true, vertical: 'top' }
+    void i
+  })
+  const last = points.length + 1
+  if (points.length) {
+    ws.addConditionalFormatting({
+      ref: 'I2:I' + last,
+      rules: [
+        { type: 'expression', priority: 1, formulae: ['AND(ISNUMBER(I2),I2>=F2)'], style: { fill: { type: 'pattern', pattern: 'solid', bgColor: { argb: 'FFFCA5A5' } }, font: { bold: true, color: { argb: 'FF991B1B' } } } },
+        { type: 'expression', priority: 2, formulae: ['AND(ISNUMBER(I2),I2>=E2)'], style: { fill: { type: 'pattern', pattern: 'solid', bgColor: { argb: 'FFFDE68A' } }, font: { color: { argb: 'FF92400E' } } } }
+      ]
+    })
+    ws.autoFilter = { from: 'A1', to: 'K' + last }
+  }
+  const guide = wb.addWorksheet('Hướng dẫn 说明')
+  guide.getColumn(1).width = 110
+  for (const line of [
+    'File kết quả đo nhiệt' + (areaLabel ? ' · khu vực ' + areaLabel : ' · tất cả khu vực') + ' · ' + points.length + ' điểm đo.',
+    'Chỉ điền các cột nền vàng: Ngày đo, Nhiệt độ max, Nhiệt độ môi trường (nếu có), Ghi chú. Không sửa cột Mã điểm.',
+    'Dòng để trống nhiệt độ sẽ được bỏ qua khi nhập. Ô nhiệt độ tự tô vàng khi vượt ngưỡng cảnh báo, tô đỏ khi vượt ngưỡng nguy hiểm.',
+    'Điền xong: trong app vào Ảnh nhiệt theo công đoạn > Nhập kết quả từ Excel > chọn file này. Đo lại cùng ngày thì số mới thay số cũ.',
+    '只填写黄色列：测量日期、最高温度、环境温度（可选）、备注；请勿修改测点编号。温度留空的行导入时跳过。',
+    '填写完成后，在系统“各工序红外热像 > 从 Excel 导入测温结果”中选择本文件导入。'
   ]) guide.addRow([line])
   return Buffer.from(await wb.xlsx.writeBuffer())
 }

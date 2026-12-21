@@ -180,7 +180,7 @@ export function MaintenanceReport() {
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
               {r.thermal.filter((t) => t.level === 'CRIT' || t.level === 'WARN').sort((a, b) => (a.level === 'CRIT' ? 0 : 1) - (b.level === 'CRIT' ? 0 : 1)).map((t) => (
                 <figure key={t.id} className="overflow-hidden rounded-lg border border-slate-200">
-                  {t.imageId ? <img src={thermalImageUrl(t.imageId)} alt={t.code} loading="lazy" className="aspect-[4/3] w-full bg-black object-cover" /> : <div className="flex aspect-[4/3] items-center justify-center bg-slate-100 text-xs text-slate-400">{P('Chưa có ảnh', '暂无图片')}</div>}
+                  {t.imageId ? <img src={thermalImageUrl(t.imageId)} alt={t.code} loading="lazy" className="aspect-[4/3] w-full bg-black object-cover" /> : null}
                   <figcaption className="p-2.5 text-xs">
                     <span className={'mr-1 inline-block rounded px-1.5 py-0.5 ring-1 ring-inset ' + LEVEL[t.level!].cls}>{P(LEVEL[t.level!].vi, LEVEL[t.level!].zh)}</span>
                     <b>{t.code}</b> · {P(PROCESS_LABEL[t.process].vi, PROCESS_LABEL[t.process].zh)}

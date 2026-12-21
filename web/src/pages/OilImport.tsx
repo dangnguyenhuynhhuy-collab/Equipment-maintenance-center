@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import { api, apiUpload } from '../lib/api'
+import { api, apiUpload, downloadFile } from '../lib/api'
 import { useI18n } from '../i18n'
 import { PageHeader } from '../components/PageHeader'
 import { useToast } from '../components/Toast'
@@ -115,7 +115,12 @@ export function OilImport() {
     <div>
       <PageHeader
         title={L('Nhập file kiểm dầu', '导入油品检测文件')}
-        subtitle={L('Kết quả kiểm dầu hằng tháng, kết quả nhà cung ứng và kế hoạch thay dầu theo chu kỳ, đúng mẫu file Excel của bộ phận', '月度油品检测结果、供应商检测结果及周期换油计划，按部门原有 Excel 格式导入')}
+        subtitle={L('Kết quả kiểm dầu hằng tháng, kết quả nhà cung ứng và kế hoạch thay dầu theo chu kỳ, đúng mẫu file Excel của bộ phận hoặc file mẫu của app', '月度油品检测结果、供应商检测结果及周期换油计划，按部门原有 Excel 格式或系统模板导入')}
+        actions={DEMO_MODE ? undefined : (
+          <button type="button" className="btn-ghost" onClick={() => void downloadFile('/oil-import/template', 'mau-nhap-kiem-dau.xlsx').catch((e) => notify('error', e instanceof Error ? e.message : String(e)))}>
+            {L('Tải file mẫu Excel', '下载 Excel 模板')}
+          </button>
+        )}
       />
       {DEMO_MODE ? (
         <p className="card p-6 text-sm text-slate-500">{L('Bản xem trước chỉ đọc, không nhập được file.', '预览模式为只读，无法导入。')}</p>

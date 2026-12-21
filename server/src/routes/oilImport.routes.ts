@@ -8,7 +8,7 @@ import { requireAnyPermission, requirePermission } from '../middleware/rbac.js'
 import { PERMISSIONS } from '../lib/permissions.js'
 import { writeAudit } from '../lib/audit.js'
 import { clientIp } from '../middleware/auth.js'
-import { parseOilWorkbook, type OilKey, type Process } from '../lib/oilImport.js'
+import { buildOilTemplate, parseOilWorkbook, type OilKey, type Process } from '../lib/oilImport.js'
 
 /**
  * Import of the lubrication team's own oil files / 润滑油文件导入:
@@ -27,6 +27,18 @@ function fail(status: number, message: string): Error {
 }
 
 const IMPORT_PERMS = [PERMISSIONS.RESULT_IMPORT, PERMISSIONS.PLAN_IMPORT]
+
+/** Blank Excel template to fill in and import back / 空白模板. */
+router.get(
+  '/template',
+  requireAnyPermission(IMPORT_PERMS),
+  asyncHandler(async (_req, res) => {
+    const buf = await buildOilTemplate()
+    res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
+    res.setHeader('Content-Disposition', 'attachment; filename="mau-nhap-kiem-dau.xlsx"')
+    res.send(buf)
+  })
+)
 
 router.post(
   '/preview',

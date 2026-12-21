@@ -4,7 +4,7 @@ REM Hay TAT app (cua so den chay-app.bat) truoc khi sao luu de du lieu khong bi 
 cd /d "%~dp0"
 netstat -ano | findstr LISTENING | findstr /C:":3001 " >nul
 if not errorlevel 1 (
-  echo App dang chay. Hay tat cua so den cua app ^(bam Ctrl+C roi go Y^) truoc, sau do chay lai file nay.
+  echo App dang chay. Hay tat app truoc ^(dong cua so app hoac bam dup dung-app.bat^), sau do chay lai file nay.
   pause
   exit /b 1
 )

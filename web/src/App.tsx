@@ -21,7 +21,6 @@ import { Reports } from './pages/Reports'
 import { ProcessThermal } from './pages/ProcessThermal'
 import { OilImport } from './pages/OilImport'
 import { OilPlan } from './pages/OilPlan'
-import { ThermalLog } from './pages/ThermalLog'
 import { MaintenanceReport } from './pages/MaintenanceReport'
 import { MODULES } from './config/modules'
 import { useI18n } from './i18n'
@@ -87,7 +86,6 @@ export default function App() {
         <Route path="/reports" element={<PermissionRoute path="/reports"><Reports /></PermissionRoute>} />
         <Route path="/process-thermal" element={<PermissionRoute path="/process-thermal"><ProcessThermal /></PermissionRoute>} />
         <Route path="/oil-import" element={<PermissionRoute path="/oil-import"><OilImport /></PermissionRoute>} />
-        <Route path="/thermal-log" element={<PermissionRoute path="/thermal-log"><ThermalLog /></PermissionRoute>} />
         <Route path="/oil-plan" element={<PermissionRoute path="/oil-plan"><OilPlan /></PermissionRoute>} />
         <Route path="/maintenance-report" element={<PermissionRoute path="/maintenance-report"><MaintenanceReport /></PermissionRoute>} />
       </Route>

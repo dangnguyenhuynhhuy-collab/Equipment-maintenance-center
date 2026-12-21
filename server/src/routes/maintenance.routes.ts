@@ -10,7 +10,7 @@ import { requirePermission } from '../middleware/rbac.js'
 import { PERMISSIONS } from '../lib/permissions.js'
 import { writeAudit } from '../lib/audit.js'
 import { clientIp } from '../middleware/auth.js'
-import { buildThermalPointTemplate, parseThermalPointWorkbook } from '../lib/thermalPointImport.js'
+import { buildThermalPointTemplate, buildThermalReadingTemplate, parseThermalPointWorkbook } from '../lib/thermalPointImport.js'
 
 /**
  * Equipment maintenance / 设备保全:
@@ -329,14 +329,55 @@ router.get(
   })
 )
 
+router.get(
+  '/thermal/import/reading-template',
+  requirePermission(PERMISSIONS.MAINTENANCE_VIEW),
+  asyncHandler(async (req, res) => {
+    const q = z.object({ area: z.string().max(120).optional(), date: dateStr.optional() }).parse(req.query)
+    const params: unknown[] = []
+    let where = 'p.is_active = TRUE AND p.is_demo = FALSE'
+    if (q.area) {
+      params.push(q.area)
+      where += ' AND p.area = $1'
+    }
+    const rows = await db.query(
+      [
+        'SELECT p.code, p.area, p.machine_code, p.name_vi, p.name_zh, p.warn_c, p.crit_c, cur.temp_max AS last_temp, cur.measured_date AS last_date',
+        'FROM process_thermal_points p',
+        'LEFT JOIN LATERAL (SELECT temp_max, measured_date FROM process_thermal_readings r WHERE r.point_id = p.id ORDER BY r.measured_date DESC LIMIT 1) cur ON TRUE',
+        'WHERE ' + where,
+        'ORDER BY p.area NULLS LAST, p.machine_code NULLS LAST, p.code'
+      ].join('\n'),
+      params
+    )
+    if (!rows.length) throw fail(400, 'Chưa có điểm đo nào' + (q.area ? ' trong khu vực này' : '') + '. Hãy nhập điểm đo trước / 暂无测温点，请先导入测温点')
+    const buf = await buildThermalReadingTemplate(
+      rows.map((r) => ({
+        code: String(r.code), area: r.area ? String(r.area) : null, machineCode: r.machine_code ? String(r.machine_code) : null,
+        nameVi: String(r.name_vi), nameZh: String(r.name_zh), warnC: Number(r.warn_c), critC: Number(r.crit_c),
+        lastTemp: num(r.last_temp), lastDate: r.last_date ? String(r.last_date instanceof Date ? r.last_date.toISOString().slice(0, 10) : r.last_date).slice(0, 10) : null
+      })),
+      q.date ?? todayIso(),
+      q.area ?? null
+    )
+    res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
+    res.setHeader('Content-Disposition', 'attachment; filename="mau-ket-qua-do-nhiet.xlsx"')
+    res.send(buf)
+  })
+)
+
 router.post(
   '/thermal/import/preview',
   requirePermission(PERMISSIONS.MAINTENANCE_EDIT),
   xlsxUpload.single('file'),
   asyncHandler(async (req, res) => {
     const p = await readPointFile(req.file)
-    const existing = await db.query('SELECT code FROM process_thermal_points WHERE code = ANY($1::text[])', [[...p.points.map((x) => x.code), ...p.readings.map((x) => x.code)]])
+    const existing = await db.query('SELECT code, name_vi, name_zh, warn_c, crit_c FROM process_thermal_points WHERE code = ANY($1::text[])', [[...p.points.map((x) => x.code), ...p.readings.map((x) => x.code)]])
     const known = new Set(existing.map((r) => String(r.code)))
+    const info = new Map<string, { nameVi: string; nameZh: string; warnC: number; critC: number }>(
+      existing.map((r) => [String(r.code), { nameVi: String(r.name_vi), nameZh: String(r.name_zh), warnC: Number(r.warn_c), critC: Number(r.crit_c) }])
+    )
+    for (const x of p.points) info.set(x.code, { nameVi: x.nameVi, nameZh: x.nameZh, warnC: x.warnC, critC: x.critC })
     const eq = p.points.some((x) => x.equipmentCode)
       ? new Set((await db.query('SELECT UPPER(code) AS code FROM equipment WHERE UPPER(code) = ANY($1::text[])', [p.points.map((x) => x.equipmentCode).filter(Boolean)])).map((r) => String(r.code)))
       : new Set<string>()
@@ -353,7 +394,12 @@ router.post(
     res.json({
       demoPoints: Number(demo[0].c),
       points: p.points.map((x) => ({ ...x, exists: known.has(x.code), equipmentFound: x.equipmentCode ? eq.has(x.equipmentCode) : null })),
-      readings: p.readings.filter((r) => inFile.has(r.code) || known.has(r.code)),
+      readings: p.readings
+        .filter((r) => inFile.has(r.code) || known.has(r.code))
+        .map((r) => {
+          const i = info.get(r.code)
+          return { ...r, nameVi: i?.nameVi ?? null, nameZh: i?.nameZh ?? null, warnC: i?.warnC ?? null, critC: i?.critC ?? null }
+        }),
       issues
     })
   })

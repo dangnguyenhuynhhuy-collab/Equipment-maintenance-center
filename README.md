@@ -11,6 +11,13 @@ Hệ thống quản lý bảo trì thiết bị cho nhà máy sản xuất lốp
 1. Bấm đúp `cai-dat.bat` (lần đầu, cần mạng): tải thư viện và tạo cơ sở dữ liệu.
 2. Bấm đúp `chay-app.bat` mỗi khi dùng: app mở ở http://localhost:5173, không cần mạng.
 
+### Tự chạy khi mở Windows
+
+- Bấm đúp **tu-chay-khi-mo-may.bat** một lần: app tự chạy mỗi lần đăng nhập Windows, trong cửa sổ thu nhỏ dưới thanh tác vụ
+  (file chạy là `chay-ngam.bat`). Nếu chuyển thư mục app sang chỗ khác thì bấm lại file này.
+- **dung-app.bat**: dừng app đang chạy (cần dừng trước khi sao lưu).
+- **tat-tu-chay.bat**: bỏ chế độ tự chạy.
+
 
 ### Sao lưu lên OneDrive
 
@@ -26,27 +33,29 @@ và kế hoạch thay dầu theo chu kỳ (换油周期). Tên file nên có th�
 Máy, điểm lấy mẫu và loại dầu chưa có được tạo mới; dòng nào lệch (độ nhớt ngoài khoảng nhưng ghi 合格, ngày sai năm…) được liệt kê để xem lại.
 Trang **Kế hoạch thay dầu** hiện các điểm quá hạn, sắp đến hạn trong 30 ngày, chưa đến hạn.
 
+Không có file sẵn thì bấm **Tải file mẫu Excel** trên trang này: sheet "Kết quả kiểm dầu" (mỗi dòng một mẫu: khu vực, mã máy,
+vị trí, loại dầu, ngày châm, ngày kiểm tra, độ nhớt, TAN, nước, chớp cháy, kết luận) và sheet "Kế hoạch thay dầu"
+(mỗi dòng một bộ phận: ngày thay gần nhất, chu kỳ). Điền xong chọn file đó để nhập như file thường; dòng ví dụ mã VD-… được bỏ qua.
+
 ### Nhập điểm đo nhiệt hàng loạt
 
 Trang **Ảnh nhiệt theo công đoạn** → **Nhập điểm từ Excel** → **Tải file mẫu**. Sheet "Điểm đo": mỗi dòng một điểm (mã, công đoạn, khu vực, loại, mã máy, tên, ngưỡng;
 bỏ trống ngưỡng thì lấy mặc định theo loại). Sheet "Kết quả đo" (không bắt buộc): mỗi dòng một lần đo. Mã đã có thì được cập nhật.
 
-Sau khi có điểm cố định theo khu vực, bấm **Nhập kết quả đo**: chọn khu vực (và máy nếu muốn), ngày đo, rồi chỉ gõ nhiệt độ max và gắn ảnh nhiệt
-cho từng điểm, lưu một lần. Khi nhập điểm từ Excel có thể tick **Xoá các điểm DEMO**.
+Sau khi có điểm cố định theo khu vực, có hai cách nhập kết quả (chỉ số liệu, không gắn ảnh):
 
-### Sổ kiểm tra ảnh nhiệt
+- **Nhập kết quả đo**: chọn khu vực (và máy nếu muốn), ngày đo, gõ nhiệt độ max từng điểm, lưu một lần.
+- **Nhập kết quả từ Excel**: chọn khu vực và ngày, **Tải file mẫu** (đã có sẵn mã điểm, máy, vị trí, ngưỡng, lần đo trước),
+  điền cột nhiệt độ (ô tự tô vàng / đỏ khi vượt ngưỡng), rồi chọn file đó để nhập. Dòng để trống nhiệt độ được bỏ qua.
 
-Trang **Sổ kiểm tra ảnh nhiệt** → **Nhập file ảnh nhiệt**: chọn file báo cáo nhiệt độ của từng khu vực (mỗi file một khu vực).
-App đọc sheet 概述 (phạm vi từng tuần), 记录表 (tuần không lỗi hoặc từng lỗi: thiết bị, vị trí, nhiệt độ, đề xuất, ngày khắc phục),
-热成像图片 (ảnh dưới hàng 图片编号, gắn vào tuần của file) và sheet kế hoạch năm nếu có (ô tô màu ở hàng 计划 / 实际).
-Trang hiện 52 ô tuần theo màu, ảnh của tuần, danh sách lỗi chưa / đã khắc phục và tỷ lệ làm đúng kế hoạch. Nhập lại cùng file không tạo trùng.
+Khi nhập điểm từ Excel có thể tick **Xoá các điểm DEMO**.
 
 ## Module bảo trì mới / 新增设备保全模块
 
 | Module | Đường dẫn | Nội dung |
 |---|---|---|
-| Ảnh nhiệt công đoạn / 工序红外热像 | `/process-thermal` | Điểm đo theo 4 công đoạn **luyện su, ép đùn, thành hình, lưu hóa** (密炼、挤出、成型、硫化); loại điểm: đấu nối điện, thân động cơ, hộp giảm tốc, ổ trục, thủy lực; ngưỡng cảnh báo / nguy hiểm riêng từng điểm; biểu đồ xu hướng; **tối đa 6 ảnh nhiệt JPG/PNG mỗi lần đo**, xem lớn, xóa |
-| Báo cáo bảo trì tháng / 设备保全月报 | `/maintenance-report` | Tự tổng hợp ảnh nhiệt (kèm ảnh), rung động cấp C/D, kế hoạch tháng tới kèm đề xuất xử lý; chế độ **song ngữ / tiếng Việt / tiếng Trung**; sao chép văn bản, **xuất Excel** |
+| Ảnh nhiệt công đoạn / 工序红外热像 | `/process-thermal` | Điểm đo theo 4 công đoạn **luyện su, ép đùn, thành hình, lưu hóa** (密炼、挤出、成型、硫化); loại điểm: đấu nối điện, thân động cơ, hộp giảm tốc, ổ trục, thủy lực; ngưỡng cảnh báo / nguy hiểm riêng từng điểm; biểu đồ xu hướng; nhập số liệu trên app hoặc bằng file Excel mẫu |
+| Báo cáo bảo trì tháng / 设备保全月报 | `/maintenance-report` | Tự tổng hợp ảnh nhiệt, rung động cấp C/D, kế hoạch tháng tới kèm đề xuất xử lý; chế độ **song ngữ / tiếng Việt / tiếng Trung**; sao chép văn bản, **xuất Excel** |
 | Dashboard | `/dashboard` | Khối tóm tắt bảo trì ở đầu trang |
 
 Các module sẵn có của khung (dầu bôi trơn, rung động, ảnh nhiệt hộp số / trạm thủy lực, tình trạng hộp số, bất thường, báo cáo) được giữ nguyên.

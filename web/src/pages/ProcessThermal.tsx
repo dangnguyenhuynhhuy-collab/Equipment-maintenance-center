@@ -11,7 +11,7 @@ import { useAuth } from '../lib/auth'
 import { DEMO_MODE } from '../lib/demo'
 import {
   COMPONENT_LABEL, DEFAULT_LIMITS, LEVEL, LEVEL_RANK, PROCESSES, PROCESS_LABEL, THERMAL_COMPONENTS,
-  fmt, levelOf, thermalImageUrl, todayLocal,
+  fmt, levelOf, todayLocal,
   type EquipmentOption, type Level, type ThermalOverview, type ThermalPointRow, type ThermalReadingRow
 } from '../lib/maintenance'
 
@@ -23,9 +23,7 @@ function Badge({ level, L }: { level: Level; L: (vi: string, zh: string) => stri
   )
 }
 
-const MAX_IMAGES = 6
-
-/** Thermal imaging per production process / 各工序红外热像, with several thermal images per reading. */
+/** Thermal imaging per production process / 各工序红外热像: temperature readings only, no images. */
 export function ProcessThermal() {
   const { language } = useI18n()
   const L = (vi: string, zh: string) => (language === 'zh' ? zh : vi)
@@ -41,12 +39,11 @@ export function ProcessThermal() {
   const [selected, setSelected] = useState<number | null>(null)
   const [readings, setReadings] = useState<ThermalReadingRow[] | null>(null)
   const [entryFor, setEntryFor] = useState<ThermalPointRow | null>(null)
-  const [entryDate, setEntryDate] = useState<string | null>(null)
   const [pointForm, setPointForm] = useState<ThermalPointRow | 'new' | null>(null)
   const [importOpen, setImportOpen] = useState(false)
   const [batchOpen, setBatchOpen] = useState(false)
+  const [resultOpen, setResultOpen] = useState(false)
   const [area, setArea] = useState('')
-  const [viewer, setViewer] = useState<{ id: number; caption: string } | null>(null)
 
   useEffect(() => {
     setLoading(true)
@@ -88,21 +85,10 @@ export function ProcessThermal() {
   const chart = useMemo(() => (readings ?? []).map((r) => ({ date: r.date, temp: r.tempMax, ambient: r.tempAmbient })), [readings])
 
   const removeReading = async (id: number) => {
-    if (!window.confirm(L('Xóa lần đo này cùng tất cả ảnh của nó?', '删除该次测量及其全部图片？'))) return
+    if (!window.confirm(L('Xóa lần đo này?', '删除该次测量？'))) return
     try {
       await api('/maintenance/thermal/readings/' + id, { method: 'DELETE' })
       notify('success', L('Đã xóa lần đo', '已删除测量记录'))
-      setReloadKey((k) => k + 1)
-    } catch (e) {
-      notify('error', e instanceof Error ? e.message : String(e))
-    }
-  }
-  const removeImage = async (id: number) => {
-    if (!window.confirm(L('Xóa ảnh nhiệt này?', '删除该热像图片？'))) return
-    try {
-      await api('/maintenance/thermal/images/' + id, { method: 'DELETE' })
-      setViewer(null)
-      notify('success', L('Đã xóa ảnh', '已删除图片'))
       setReloadKey((k) => k + 1)
     } catch (e) {
       notify('error', e instanceof Error ? e.message : String(e))
@@ -133,10 +119,11 @@ export function ProcessThermal() {
     <div>
       <PageHeader
         title={L('Ảnh nhiệt theo công đoạn', '各工序红外热像')}
-        subtitle={L('Luyện su, ép đùn, thành hình, lưu hóa: nhiệt độ, ngưỡng riêng từng điểm và ảnh nhiệt đính kèm', '密炼、挤出、成型、硫化：温度、各测点阈值与热像图片')}
+        subtitle={L('Luyện su, ép đùn, thành hình, lưu hóa: điểm đo cố định, chỉ nhập nhiệt độ', '密炼、挤出、成型、硫化：固定测点，只录入温度')}
         actions={canEdit ? (
           <>
             {(data?.areas?.length ?? 0) > 0 && <button type="button" className="btn-primary" onClick={() => setBatchOpen(true)}>{L('Nhập kết quả đo', '录入测温结果')}</button>}
+            <button type="button" className="btn-ghost" onClick={() => setResultOpen(true)}>{L('Nhập kết quả từ Excel', '从 Excel 导入测温结果')}</button>
             <button type="button" className="btn-ghost" onClick={() => setImportOpen(true)}>{L('Nhập điểm từ Excel', '从 Excel 导入测点')}</button>
             <button type="button" className="btn-ghost" onClick={() => setPointForm('new')}>+ {L('Thêm điểm đo', '新增测温点')}</button>
           </>
@@ -210,7 +197,6 @@ export function ProcessThermal() {
                         <th>{L('Ngưỡng', '阈值')}</th>
                         <th>{L('So với lần trước', '较上次')}</th>
                         <th>{L('Mức', '等级')}</th>
-                        <th>{L('Ảnh', '图片')}</th>
                         {canEdit && <th />}
                       </tr>
                     </thead>
@@ -234,16 +220,9 @@ export function ProcessThermal() {
                             {p.change === null ? '—' : <span className={p.change > 0 ? 'text-red-700' : 'text-slate-500'}>{(p.change > 0 ? '▲ +' : '▼ ') + fmt(p.change) + ' °C'}</span>}
                           </td>
                           <td>{p.latest?.level ? <Badge level={p.latest.level} L={L} /> : '—'}</td>
-                          <td onClick={(e) => e.stopPropagation()}>
-                            {p.latest?.imageId ? (
-                              <button type="button" className="block" onClick={() => setViewer({ id: p.latest!.imageId!, caption: p.code + ' · ' + p.latest!.date + ' · ' + fmt(p.latest!.tempMax) + ' °C' })}>
-                                <img src={thermalImageUrl(p.latest.imageId)} alt="" loading="lazy" className="h-9 w-12 rounded object-cover ring-1 ring-slate-200" />
-                              </button>
-                            ) : <span className="text-[11px] text-slate-400">{p.images ? p.images + ' ' + L('ảnh', '张') : ''}</span>}
-                          </td>
                           {canEdit && (
                             <td onClick={(e) => e.stopPropagation()}>
-                              <button type="button" className="whitespace-nowrap text-[11px] text-navy-700 hover:underline" onClick={() => { setEntryDate(null); setEntryFor(p) }}>
+                              <button type="button" className="whitespace-nowrap text-[11px] text-navy-700 hover:underline" onClick={() => setEntryFor(p)}>
                                 + {L('Nhập', '录入')}
                               </button>
                             </td>
@@ -272,7 +251,7 @@ export function ProcessThermal() {
               </div>
               {canEdit && (
                 <div className="mb-3 flex flex-wrap gap-2 text-[11.5px]">
-                  <button type="button" className="btn-primary !px-2 !py-1 text-[11.5px]" onClick={() => { setEntryDate(null); setEntryFor(current) }}>+ {L('Nhập lần đo / ảnh', '录入测量 / 图片')}</button>
+                  <button type="button" className="btn-primary !px-2 !py-1 text-[11.5px]" onClick={() => setEntryFor(current)}>+ {L('Nhập lần đo', '录入测量')}</button>
                   <button type="button" className="btn-ghost !px-2 !py-1 text-[11.5px]" onClick={() => setPointForm(current)}>{L('Sửa điểm', '编辑测点')}</button>
                   <button type="button" className="btn-ghost !px-2 !py-1 text-[11.5px] text-red-700" onClick={() => void deactivate(current)}>{L('Ngừng theo dõi', '停用')}</button>
                 </div>
@@ -299,7 +278,7 @@ export function ProcessThermal() {
                 </div>
               )}
 
-              <h4 className="mb-1 mt-4 text-xs font-semibold text-navy-900">{L('Các lần đo và ảnh nhiệt', '历次测量与热像图片')}</h4>
+              <h4 className="mb-1 mt-4 text-xs font-semibold text-navy-900">{L('Các lần đo', '历次测量')}</h4>
               <div className="space-y-2">
                 {[...(readings ?? [])].reverse().map((r) => {
                   const lv = levelOf(r.tempMax, current.warnC, current.critC)
@@ -313,21 +292,11 @@ export function ProcessThermal() {
                         </span>
                         {canEdit && (
                           <span className="flex shrink-0 gap-2">
-                            {r.images.length < MAX_IMAGES && <button type="button" className="text-navy-700 hover:underline" onClick={() => { setEntryDate(r.date); setEntryFor(current) }}>+ {L('Ảnh', '图片')}</button>}
                             <button type="button" className="text-red-600 hover:underline" onClick={() => void removeReading(r.id)}>{L('Xóa', '删除')}</button>
                           </span>
                         )}
                       </div>
                       {r.note && <p className="mt-0.5 text-slate-500">{r.note}</p>}
-                      {r.images.length > 0 && (
-                        <div className="mt-1.5 flex flex-wrap gap-1.5">
-                          {r.images.map((img) => (
-                            <button key={img.id} type="button" onClick={() => setViewer({ id: img.id, caption: current.code + ' · ' + r.date + ' · ' + fmt(r.tempMax) + ' °C · ' + img.name })}>
-                              <img src={thermalImageUrl(img.id)} alt={img.name} loading="lazy" className="h-14 w-[74px] rounded object-cover ring-1 ring-slate-200 hover:ring-navy-500" />
-                            </button>
-                          ))}
-                        </div>
-                      )}
                     </div>
                   )
                 })}
@@ -344,26 +313,17 @@ export function ProcessThermal() {
         </div>
       )}
 
-      <EntryDialog point={entryFor} presetDate={entryDate} onClose={() => setEntryFor(null)} onSaved={() => setReloadKey((k) => k + 1)} />
+      <EntryDialog point={entryFor} onClose={() => setEntryFor(null)} onSaved={() => setReloadKey((k) => k + 1)} />
       <PointDialog target={pointForm} onClose={() => setPointForm(null)} onSaved={() => setReloadKey((k) => k + 1)} />
       {batchOpen && <ThermalBatchEntry areas={data?.areas ?? []} initialArea={area} onClose={() => setBatchOpen(false)} onSaved={() => setReloadKey((k) => k + 1)} />}
       {importOpen && <PointImportDialog onClose={() => setImportOpen(false)} onDone={() => { setImportOpen(false); setReloadKey((k) => k + 1) }} />}
-      <Modal open={viewer !== null} title={L('Ảnh nhiệt', '热像图片')} subtitle={viewer?.caption} size="lg" onClose={() => setViewer(null)}
-        footer={
-          <>
-            {viewer && <a className="btn-ghost" href={thermalImageUrl(viewer.id)} target="_blank" rel="noreferrer">{L('Mở ảnh gốc', '打开原图')}</a>}
-            {canEdit && viewer && <button type="button" className="btn-ghost text-red-700" onClick={() => void removeImage(viewer.id)}>{L('Xóa ảnh', '删除图片')}</button>}
-            <button type="button" className="btn-primary" onClick={() => setViewer(null)}>{L('Đóng', '关闭')}</button>
-          </>
-        }>
-        {viewer && <img src={thermalImageUrl(viewer.id)} alt={viewer.caption} className="mx-auto max-h-[60vh] w-auto rounded-lg bg-black" />}
-      </Modal>
+      {resultOpen && <PointImportDialog mode="results" areas={data?.areas ?? []} initialArea={area} onClose={() => setResultOpen(false)} onDone={() => { setResultOpen(false); setReloadKey((k) => k + 1) }} />}
     </div>
   )
 }
 
-/** One reading (temperature + up to 6 thermal images). With a preset date it only adds images to that reading. */
-function EntryDialog({ point, presetDate, onClose, onSaved }: { point: ThermalPointRow | null; presetDate: string | null; onClose: () => void; onSaved: () => void }) {
+/** One reading of one point: temperature, ambient and a note. */
+function EntryDialog({ point, onClose, onSaved }: { point: ThermalPointRow | null; onClose: () => void; onSaved: () => void }) {
   const { language } = useI18n()
   const L = (vi: string, zh: string) => (language === 'zh' ? zh : vi)
   const { notify } = useToast()
@@ -371,47 +331,24 @@ function EntryDialog({ point, presetDate, onClose, onSaved }: { point: ThermalPo
   const [tempMax, setTempMax] = useState('')
   const [ambient, setAmbient] = useState('')
   const [note, setNote] = useState('')
-  const [files, setFiles] = useState<File[]>([])
-  const [previews, setPreviews] = useState<string[]>([])
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const imagesOnly = presetDate !== null
 
   useEffect(() => {
-    setDate(presetDate ?? todayLocal())
+    setDate(todayLocal())
     setTempMax('')
     setAmbient('')
     setNote('')
-    setFiles([])
     setError(null)
-  }, [point, presetDate])
-  useEffect(() => {
-    const urls = files.map((f) => URL.createObjectURL(f))
-    setPreviews(urls)
-    return () => urls.forEach((u) => URL.revokeObjectURL(u))
-  }, [files])
+  }, [point])
 
   const t = tempMax.trim() === '' ? null : Number(tempMax)
   const level = point && t !== null ? levelOf(t, point.warnC, point.critC) : null
 
-  const pick = (list: FileList | null) => {
-    if (!list) return
-    const next = [...files, ...Array.from(list)].slice(0, MAX_IMAGES)
-    setFiles(next)
-  }
-
   const save = async () => {
     if (!point) return
-    if (!imagesOnly && (t === null || Number.isNaN(t))) {
+    if (t === null || Number.isNaN(t)) {
       setError(L('Nhập nhiệt độ max (°C)', '请输入最高温度 (°C)'))
-      return
-    }
-    if (imagesOnly && !files.length) {
-      setError(L('Chọn ít nhất một ảnh', '请至少选择一张图片'))
-      return
-    }
-    if (files.some((f) => f.size > 10 * 1024 * 1024)) {
-      setError(L('Mỗi ảnh tối đa 10 MB', '每张图片最大 10 MB'))
       return
     }
     setBusy(true)
@@ -419,12 +356,11 @@ function EntryDialog({ point, presetDate, onClose, onSaved }: { point: ThermalPo
     try {
       const form = new FormData()
       form.append('measuredDate', date)
-      form.append('tempMax', imagesOnly ? '' : tempMax.trim())
-      form.append('tempAmbient', imagesOnly ? '' : ambient.trim())
-      form.append('note', imagesOnly ? '' : note.trim())
-      files.forEach((f) => form.append('images', f))
+      form.append('tempMax', tempMax.trim())
+      form.append('tempAmbient', ambient.trim())
+      form.append('note', note.trim())
       await apiUpload('/maintenance/thermal/points/' + point.id + '/readings', form)
-      notify('success', imagesOnly ? L('Đã thêm ảnh nhiệt', '已添加热像图片') : L('Đã lưu lần đo', '已保存测量结果'))
+      notify('success', L('Đã lưu lần đo', '已保存测量结果'))
       onSaved()
       onClose()
     } catch (e) {
@@ -437,8 +373,8 @@ function EntryDialog({ point, presetDate, onClose, onSaved }: { point: ThermalPo
   return (
     <Modal
       open={point !== null}
-      title={imagesOnly ? L('Thêm ảnh nhiệt', '添加热像图片') : L('Nhập lần đo ảnh nhiệt', '录入红外热像测量')}
-      subtitle={point ? point.code + ' · ' + L(point.nameVi, point.nameZh) + (imagesOnly ? ' · ' + presetDate : '') : undefined}
+      title={L('Nhập lần đo nhiệt độ', '录入测温结果')}
+      subtitle={point ? point.code + ' · ' + L(point.nameVi, point.nameZh) : undefined}
       onClose={onClose}
       footer={
         <>
@@ -448,50 +384,30 @@ function EntryDialog({ point, presetDate, onClose, onSaved }: { point: ThermalPo
       }
     >
       <div className="grid grid-cols-1 gap-3 text-sm sm:grid-cols-2">
-        {!imagesOnly && (
-          <>
-            <div>
-              <label className="label-base" htmlFor="pe-date">{L('Ngày đo', '测量日期')}</label>
-              <input id="pe-date" type="date" className="input-base" value={date} max={todayLocal()} onChange={(e) => setDate(e.target.value)} />
-            </div>
-            <div>
-              <label className="label-base" htmlFor="pe-max">{L('Nhiệt độ max (°C)', '最高温度 (°C)')}</label>
-              <input id="pe-max" type="number" step="0.1" inputMode="decimal" className="input-base" value={tempMax} onChange={(e) => setTempMax(e.target.value)} />
-            </div>
-            <div>
-              <label className="label-base" htmlFor="pe-amb">{L('Nhiệt độ môi trường (°C, nếu có)', '环境温度 (°C，可选)')}</label>
-              <input id="pe-amb" type="number" step="0.1" inputMode="decimal" className="input-base" value={ambient} onChange={(e) => setAmbient(e.target.value)} />
-            </div>
-            <div className="flex items-end">
-              {level && (
-                <p className={'w-full rounded-md px-3 py-2 text-xs font-medium ' + LEVEL[level].cls}>
-                  {L(LEVEL[level].vi, LEVEL[level].zh)} · {L('ngưỡng', '阈值')} {point?.warnC} / {point?.critC} °C
-                </p>
-              )}
-            </div>
-            <div className="sm:col-span-2">
-              <label className="label-base" htmlFor="pe-note">{L('Ghi chú', '备注')}</label>
-              <input id="pe-note" className="input-base" maxLength={500} value={note} onChange={(e) => setNote(e.target.value)} />
-            </div>
-          </>
-        )}
-        <div className="sm:col-span-2">
-          <label className="label-base" htmlFor="pe-img">{L('Ảnh nhiệt (JPG / PNG, tối đa 6 ảnh, mỗi ảnh 10 MB)', '热像图片 (JPG / PNG，最多 6 张，每张 10 MB)')}</label>
-          <input id="pe-img" type="file" multiple accept="image/jpeg,image/png" onChange={(e) => { pick(e.target.files); e.target.value = '' }}
-            className="block w-full text-sm file:mr-3 file:rounded-md file:border-0 file:bg-navy-50 file:px-3 file:py-1.5 file:text-navy-800" />
-          {previews.length > 0 && (
-            <div className="mt-2 flex flex-wrap gap-2">
-              {previews.map((src, i) => (
-                <div key={src} className="relative">
-                  <img src={src} alt={files[i]?.name} className="h-16 w-20 rounded object-cover ring-1 ring-slate-200" />
-                  <button type="button" aria-label={L('Bỏ ảnh', '移除图片')} onClick={() => setFiles(files.filter((_, j) => j !== i))}
-                    className="absolute -right-1.5 -top-1.5 flex h-5 w-5 items-center justify-center rounded-full bg-slate-800 text-[11px] text-white">✕</button>
-                </div>
-              ))}
-            </div>
+        <div>
+          <label className="label-base" htmlFor="pe-date">{L('Ngày đo', '测量日期')}</label>
+          <input id="pe-date" type="date" className="input-base" value={date} max={todayLocal()} onChange={(e) => setDate(e.target.value)} />
+        </div>
+        <div>
+          <label className="label-base" htmlFor="pe-max">{L('Nhiệt độ max (°C)', '最高温度 (°C)')}</label>
+          <input id="pe-max" type="number" step="0.1" inputMode="decimal" className="input-base" value={tempMax} onChange={(e) => setTempMax(e.target.value)} />
+        </div>
+        <div>
+          <label className="label-base" htmlFor="pe-amb">{L('Nhiệt độ môi trường (°C, nếu có)', '环境温度 (°C，可选)')}</label>
+          <input id="pe-amb" type="number" step="0.1" inputMode="decimal" className="input-base" value={ambient} onChange={(e) => setAmbient(e.target.value)} />
+        </div>
+        <div className="flex items-end">
+          {level && (
+            <p className={'w-full rounded-md px-3 py-2 text-xs font-medium ' + LEVEL[level].cls}>
+              {L(LEVEL[level].vi, LEVEL[level].zh)} · {L('ngưỡng', '阈值')} {point?.warnC} / {point?.critC} °C
+            </p>
           )}
         </div>
-        {!imagesOnly && <p className="text-xs text-slate-500 sm:col-span-2">{L('Cùng điểm và cùng ngày đo sẽ cập nhật lần nhập trước; ảnh được thêm vào, không thay ảnh cũ.', '同一测点同一日期将更新之前的录入；图片为追加，不覆盖旧图。')}</p>}
+        <div className="sm:col-span-2">
+          <label className="label-base" htmlFor="pe-note">{L('Ghi chú', '备注')}</label>
+          <input id="pe-note" className="input-base" maxLength={500} value={note} onChange={(e) => setNote(e.target.value)} />
+        </div>
+        <p className="text-xs text-slate-500 sm:col-span-2">{L('Cùng điểm và cùng ngày đo sẽ cập nhật lần nhập trước.', '同一测点同一日期将更新之前的录入。')}</p>
         {error && <div className="rounded-md border border-red-200 bg-red-50 px-3 py-2 text-red-700 sm:col-span-2">{error}</div>}
       </div>
     </Modal>
@@ -612,12 +528,21 @@ function PointDialog({ target, onClose, onSaved }: { target: ThermalPointRow | '
 type PointPreview = {
   demoPoints: number
   points: Array<{ rowNo: number; code: string; process: string; component: string; nameVi: string; nameZh: string; equipmentCode: string | null; warnC: number; critC: number; defaultLimits: boolean; exists: boolean }>
-  readings: Array<{ rowNo: number; code: string; date: string; tempMax: number }>
+  readings: Array<{ rowNo: number; code: string; date: string; tempMax: number; nameVi: string | null; nameZh: string | null; warnC: number | null; critC: number | null }>
   issues: string[]
 }
 
-/** Bulk import of points and readings from the Excel template / 从 Excel 批量导入测温点和测温记录. */
-function PointImportDialog({ onClose, onDone }: { onClose: () => void; onDone: () => void }) {
+/**
+ * Bulk import from Excel / 从 Excel 批量导入. mode "points": the point list template;
+ * mode "results": a template listing the fixed points of an area, filled with temperatures only.
+ */
+function PointImportDialog({ mode = 'points', areas = [], initialArea = '', onClose, onDone }: {
+  mode?: 'points' | 'results'
+  areas?: Array<{ area: string; points: number }>
+  initialArea?: string
+  onClose: () => void
+  onDone: () => void
+}) {
   const { language } = useI18n()
   const L = (vi: string, zh: string) => (language === 'zh' ? zh : vi)
   const { notify } = useToast()
@@ -626,6 +551,14 @@ function PointImportDialog({ onClose, onDone }: { onClose: () => void; onDone: (
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [removeDemo, setRemoveDemo] = useState(true)
+  const [tplArea, setTplArea] = useState(initialArea)
+  const [tplDate, setTplDate] = useState(todayLocal())
+  const results = mode === 'results'
+  const downloadResultTemplate = () => {
+    const name = 'mau-ket-qua-do-nhiet' + (tplArea ? '-' + tplArea.replace(/[^\p{L}\p{N}]+/gu, '-') : '') + '-' + tplDate + '.xlsx'
+    void downloadFile('/maintenance/thermal/import/reading-template' + buildQuery({ area: tplArea || undefined, date: tplDate }), name)
+      .catch((e) => notify('error', e instanceof Error ? e.message : String(e)))
+  }
 
   const read = async (f: File) => {
     setFile(f); setPreview(null); setError(null); setBusy(true)
@@ -645,7 +578,7 @@ function PointImportDialog({ onClose, onDone }: { onClose: () => void; onDone: (
     try {
       const fd = new FormData()
       fd.append('file', file)
-      if (preview?.demoPoints && removeDemo) fd.append('removeDemo', 'true')
+      if (!results && preview?.demoPoints && removeDemo) fd.append('removeDemo', 'true')
       const r = await apiUpload<{ created: number; updated: number; readings: number }>('/maintenance/thermal/import/commit', fd)
       notify('success', L('Đã thêm ' + r.created + ' điểm, cập nhật ' + r.updated + ' điểm, nhập ' + r.readings + ' lần đo', '新增 ' + r.created + ' 个测点，更新 ' + r.updated + ' 个，导入 ' + r.readings + ' 条测温记录'))
       onDone()
@@ -659,15 +592,38 @@ function PointImportDialog({ onClose, onDone }: { onClose: () => void; onDone: (
   const empty = preview && !preview.points.length && !preview.readings.length
 
   return (
-    <Modal open size="lg" title={L('Nhập điểm đo nhiệt từ Excel', '从 Excel 导入测温点')} subtitle={L('Điểm đo và kết quả đo, theo file mẫu', '按模板导入测温点及测温记录')} onClose={onClose}
+    <Modal open size="lg"
+      title={results ? L('Nhập kết quả đo nhiệt từ Excel', '从 Excel 导入测温结果') : L('Nhập điểm đo nhiệt từ Excel', '从 Excel 导入测温点')}
+      subtitle={results ? L('Tải file mẫu có sẵn các điểm đo, điền nhiệt độ rồi nhập lại', '下载含固定测点的模板，填写温度后导入') : L('Điểm đo và kết quả đo, theo file mẫu', '按模板导入测温点及测温记录')}
+      onClose={onClose}
       footer={<>
         <button type="button" className="btn-ghost" onClick={onClose}>{L('Đóng', '关闭')}</button>
         {preview && !empty && <button type="button" className="btn-primary" disabled={busy} onClick={() => void commit()}>{busy ? L('Đang nhập…', '导入中…') : L('Nhập', '导入')}</button>}
       </>}>
+      {results ? (
+        <div className="mb-3 rounded-md border border-slate-200 bg-slate-50 p-3 text-[12.5px] text-slate-600">
+          <p className="mb-2">{L('1. Chọn khu vực và ngày đo, tải file mẫu. 2. Điền cột Nhiệt độ max (dòng để trống thì bỏ qua). 3. Chọn file đã điền để nhập.', '1. 选择区域和测量日期，下载模板。2. 填写最高温度列（留空的行跳过）。3. 选择填好的文件导入。')}</p>
+          <div className="grid gap-2 sm:grid-cols-[1fr_auto_auto] sm:items-end">
+            <div>
+              <label className="label-base" htmlFor="rt-area">{L('Khu vực', '区域')}</label>
+              <select id="rt-area" className="input-base" value={tplArea} onChange={(e) => setTplArea(e.target.value)}>
+                <option value="">{L('Tất cả khu vực', '全部区域')}</option>
+                {areas.map((a) => <option key={a.area} value={a.area}>{a.area} ({a.points})</option>)}
+              </select>
+            </div>
+            <div>
+              <label className="label-base" htmlFor="rt-date">{L('Ngày đo', '测量日期')}</label>
+              <input id="rt-date" type="date" className="input-base" value={tplDate} max={todayLocal()} onChange={(e) => setTplDate(e.target.value)} />
+            </div>
+            <button type="button" className="btn-ghost" onClick={downloadResultTemplate}>{L('Tải file mẫu', '下载模板')}</button>
+          </div>
+        </div>
+      ) : (
       <div className="mb-3 flex flex-wrap items-center gap-2 rounded-md border border-slate-200 bg-slate-50 p-3 text-[12.5px] text-slate-600">
         <span className="mr-auto">{L('Tải file mẫu, điền mỗi dòng một điểm đo (sheet 2 là kết quả đo, không bắt buộc), rồi chọn file để nhập.', '下载模板，每行填写一个测温点（第二个表为测温记录，可选），再选择文件导入。')}</span>
         <button type="button" className="btn-ghost !py-1 text-[12px]" onClick={() => void downloadFile('/maintenance/thermal/import/template', 'mau-nhap-diem-do-nhiet.xlsx').catch((e) => notify('error', e instanceof Error ? e.message : String(e)))}>{L('Tải file mẫu', '下载模板')}</button>
       </div>
+      )}
       <label className="label-base" htmlFor="pt-file">{L('File .xlsx', '.xlsx 文件')}</label>
       <input id="pt-file" type="file" accept=".xlsx" className="input-base" disabled={busy} onChange={(e) => { const f = e.target.files?.[0]; if (f) void read(f) }} />
       {busy && !preview && <p className="mt-2 text-[12.5px] text-slate-500">{L('Đang đọc file…', '正在读取文件…')}</p>}
@@ -675,13 +631,15 @@ function PointImportDialog({ onClose, onDone }: { onClose: () => void; onDone: (
       {preview && (
         <div className="mt-3 space-y-2">
           <p className="text-[12.5px] text-slate-700">
-            {L(newCount + ' điểm mới, ' + updCount + ' điểm đã có sẽ cập nhật, ' + preview.readings.length + ' lần đo', newCount + ' 个新测点，' + updCount + ' 个已有测点将更新，' + preview.readings.length + ' 条测温记录')}
+            {results
+              ? L(preview.readings.length + ' lần đo sẽ được nhập' + (preview.points.length ? ', ' + preview.points.length + ' điểm đo' : ''), '将导入 ' + preview.readings.length + ' 条测温记录')
+              : L(newCount + ' điểm mới, ' + updCount + ' điểm đã có sẽ cập nhật, ' + preview.readings.length + ' lần đo', newCount + ' 个新测点，' + updCount + ' 个已有测点将更新，' + preview.readings.length + ' 条测温记录')}
             {preview.points.some((p) => p.defaultLimits) && L(' · ' + preview.points.filter((p) => p.defaultLimits).length + ' điểm dùng ngưỡng mặc định theo loại', ' · ' + preview.points.filter((p) => p.defaultLimits).length + ' 个测点使用默认阈值')}
           </p>
-          {preview.demoPoints > 0 && (
+          {!results && preview.demoPoints > 0 && (
             <label className="flex items-center gap-2 text-[12.5px] text-slate-700">
               <input type="checkbox" checked={removeDemo} onChange={(e) => setRemoveDemo(e.target.checked)} />
-              {L('Xoá các điểm DEMO (' + preview.demoPoints + ' điểm cùng số đo và ảnh minh hoạ)', '删除演示测点（' + preview.demoPoints + ' 个，含测量记录与示意图片）')}
+              {L('Xoá các điểm DEMO (' + preview.demoPoints + ' điểm cùng số đo minh hoạ)', '删除演示测点（' + preview.demoPoints + ' 个，含示例测量记录）')}
             </label>
           )}
           {preview.issues.length > 0 && (
@@ -689,7 +647,30 @@ function PointImportDialog({ onClose, onDone }: { onClose: () => void; onDone: (
               {preview.issues.map((x, i) => <li key={i}>{x}</li>)}
             </ul>
           )}
-          {preview.points.length > 0 && (
+          {results && preview.readings.length > 0 && (
+            <div className="max-h-64 overflow-auto rounded-md border border-slate-200">
+              <table className="w-full text-[11.5px]">
+                <thead className="table-head sticky top-0"><tr>
+                  <th>{L('Mã', '编号')}</th><th>{L('Điểm đo', '测温点')}</th><th>{L('Ngày đo', '测量日期')}</th><th className="text-right">{L('Nhiệt độ', '温度')}</th><th>{L('Mức', '等级')}</th>
+                </tr></thead>
+                <tbody className="table-body">
+                  {preview.readings.map((r) => {
+                    const lv = r.warnC !== null && r.critC !== null ? levelOf(r.tempMax, r.warnC, r.critC) : null
+                    return (
+                      <tr key={r.code + r.date}>
+                        <td className="whitespace-nowrap font-medium">{r.code}</td>
+                        <td className="max-w-[220px]">{r.nameVi ? L(r.nameVi, r.nameZh ?? r.nameVi) : ''}</td>
+                        <td className="whitespace-nowrap tabular-nums">{r.date}</td>
+                        <td className="whitespace-nowrap text-right tabular-nums">{fmt(r.tempMax)} °C</td>
+                        <td>{lv ? <Badge level={lv} L={L} /> : null}</td>
+                      </tr>
+                    )
+                  })}
+                </tbody>
+              </table>
+            </div>
+          )}
+          {!results && preview.points.length > 0 && (
             <div className="max-h-64 overflow-auto rounded-md border border-slate-200">
               <table className="w-full text-[11.5px]">
                 <thead className="table-head sticky top-0"><tr>
