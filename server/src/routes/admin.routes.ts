@@ -340,6 +340,51 @@ router.get(
   })
 )
 
+/** Factory display names, so each plant can show its own name. */
+router.get(
+  '/factories',
+  requirePermission(PERMISSIONS.ADMIN_SETTINGS),
+  asyncHandler(async (_req, res) => {
+    const rows = await db.query('SELECT id, code, name_vi, name_zh FROM factories ORDER BY code')
+    res.json({ items: rows.map((r) => ({ id: Number(r.id), code: String(r.code), nameVi: String(r.name_vi), nameZh: String(r.name_zh) })) })
+  })
+)
+
+const factoryNameSchema = z.object({
+  nameVi: z.string().trim().min(1).max(120),
+  nameZh: z.string().trim().min(1).max(120)
+})
+
+router.patch(
+  '/factories/:id',
+  requirePermission(PERMISSIONS.ADMIN_SETTINGS),
+  asyncHandler(async (req, res) => {
+    const id = Number(req.params.id)
+    if (!Number.isInteger(id) || id <= 0) {
+      res.status(400).json({ error: 'BAD_REQUEST', message: 'ID không hợp lệ / ID 无效' })
+      return
+    }
+    const body = factoryNameSchema.parse(req.body)
+    const before = await db.query('SELECT name_vi, name_zh FROM factories WHERE id = $1', [id])
+    if (!before.length) {
+      res.status(404).json({ error: 'NOT_FOUND', message: 'Không tìm thấy nhà máy / 未找到工厂' })
+      return
+    }
+    await db.query('UPDATE factories SET name_vi = $1, name_zh = $2 WHERE id = $3', [body.nameVi, body.nameZh, id])
+    await writeAudit({
+      entityType: 'factory',
+      entityId: id,
+      action: 'RENAME_FACTORY',
+      oldValue: before[0].name_vi + ' / ' + before[0].name_zh,
+      newValue: body.nameVi + ' / ' + body.nameZh,
+      userId: req.user!.id,
+      userName: req.user!.username,
+      ipAddress: clientIp(req)
+    })
+    res.json({ ok: true })
+  })
+)
+
 /**
  * In-process logical backup / 逻辑备份.
  * The backup must run inside the server process: the embedded PostgreSQL

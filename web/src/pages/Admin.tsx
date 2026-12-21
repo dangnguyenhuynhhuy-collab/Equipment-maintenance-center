@@ -301,7 +301,65 @@ function UserDialogs({
   )
 }
 
-const TABS = ['users', 'roles', 'audit', 'settings'] as const
+type Factory = { id: number; code: string; nameVi: string; nameZh: string }
+
+/** Lets the admin set the plant name shown everywhere (e.g. the company name). */
+function FactoryNames() {
+  const { language } = useI18n()
+  const L = (vi: string, zh: string) => (language === 'zh' ? zh : vi)
+  const { notify } = useToast()
+  const [items, setItems] = useState<Factory[]>([])
+  const [savingId, setSavingId] = useState<number | null>(null)
+  const load = useCallback(() => {
+    api<{ items: Factory[] }>('/admin/factories').then((d) => setItems(d.items)).catch(() => setItems([]))
+  }, [])
+  useEffect(load, [load])
+  const edit = (id: number, key: 'nameVi' | 'nameZh', value: string) =>
+    setItems((list) => list.map((f) => (f.id === id ? { ...f, [key]: value } : f)))
+  const save = async (f: Factory) => {
+    setSavingId(f.id)
+    try {
+      await api('/admin/factories/' + f.id, { method: 'PATCH', body: { nameVi: f.nameVi, nameZh: f.nameZh } })
+      notify('success', L('Đã lưu tên nhà máy ' + f.code, '已保存工厂名称 ' + f.code))
+      load()
+    } catch (e) {
+      notify('error', e instanceof Error ? e.message : String(e))
+    } finally {
+      setSavingId(null)
+    }
+  }
+  if (!items.length) return <EmptyState />
+  return (
+    <div className="overflow-x-auto">
+      <table className="w-full">
+        <thead className="table-head">
+          <tr>
+            <th>{L('Mã', '代码')}</th>
+            <th>{L('Tên tiếng Việt', '越文名称')}</th>
+            <th>{L('Tên tiếng Trung', '中文名称')}</th>
+            <th />
+          </tr>
+        </thead>
+        <tbody className="table-body">
+          {items.map((f) => (
+            <tr key={f.id}>
+              <td className="font-mono text-xs font-semibold text-navy-800">{f.code}</td>
+              <td><input className="input-base" value={f.nameVi} onChange={(e) => edit(f.id, 'nameVi', e.target.value)} /></td>
+              <td><input className="input-base" value={f.nameZh} onChange={(e) => edit(f.id, 'nameZh', e.target.value)} /></td>
+              <td className="text-right">
+                <button type="button" className="btn-primary" disabled={savingId === f.id || !f.nameVi.trim() || !f.nameZh.trim()} onClick={() => void save(f)}>
+                  {L('Lưu', '保存')}
+                </button>
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  )
+}
+
+const TABS = ['users', 'roles', 'factories', 'audit', 'settings'] as const
 type Tab = (typeof TABS)[number]
 
 export function Admin() {
@@ -345,6 +403,7 @@ export function Admin() {
   const tabLabel: Record<Tab, string> = {
     users: t('admin.users'),
     roles: t('admin.roles'),
+    factories: language === 'zh' ? '工厂名称' : 'Tên nhà máy',
     audit: t('admin.audit'),
     settings: t('admin.settings')
   }
@@ -472,6 +531,8 @@ export function Admin() {
               </tbody>
             </table>
           </div>
+        ) : tab === 'factories' ? (
+          <FactoryNames />
         ) : tab === 'audit' ? (
           <div className="overflow-x-auto">
             <table className="w-full">
