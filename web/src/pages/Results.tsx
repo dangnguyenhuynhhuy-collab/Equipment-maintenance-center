@@ -17,6 +17,7 @@ import { EmptyState } from '../components/EmptyState'
 import { Modal } from '../components/Modal'
 import { ConfirmDialog } from '../components/ConfirmDialog'
 import { ImportDialog } from '../components/ImportDialog'
+import { useNavigate } from 'react-router-dom'
 import { StatusBadge } from '../components/StatusBadge'
 import { StatCard } from '../components/StatCard'
 import { useToast } from '../components/Toast'
@@ -43,6 +44,7 @@ function classify(value: number | null, standard: ResultParameter): ConditionSta
 
 export function Results() {
   const { t, language } = useI18n()
+  const navigate = useNavigate()
   const { can } = useAuth()
   const { notify } = useToast()
 
@@ -289,9 +291,9 @@ export function Results() {
               {t('common.total')}: {formatNumber(summary.total)}
             </span>
             {!DEMO_MODE && can('result.import') && (
-              <button type="button" className="btn-ghost" onClick={() => setImportOpen(true)}>
+              <button type="button" className="btn-ghost" onClick={() => navigate('/oil-import')}>
                 <IconUpload size={16} />
-                {t('action.import')}
+                {language === 'zh' ? '导入油品检测文件' : 'Nhập file kiểm dầu'}
               </button>
             )}
             <button type="button" className="btn-ghost" onClick={() => void exportFile('xlsx')}>
