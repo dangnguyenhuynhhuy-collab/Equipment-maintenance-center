@@ -195,6 +195,25 @@ export function ImportDialog({
               ))}
             </div>
 
+            {preview.rows.some((r) => r.errors.length > 0) && (
+              <div className="mb-3 rounded-lg border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs text-red-700">
+                <p className="mb-1 font-semibold">{language === 'zh' ? '错误原因' : 'Lý do lỗi'}</p>
+                {Object.entries(
+                  preview.rows.reduce<Record<string, number>>((acc, r) => {
+                    for (const e of r.errors) {
+                      const k = e.field + ': ' + e.message
+                      acc[k] = (acc[k] ?? 0) + 1
+                    }
+                    return acc
+                  }, {})
+                )
+                  .sort((a, b) => b[1] - a[1])
+                  .slice(0, 8)
+                  .map(([msg, n]) => (
+                    <p key={msg}>{msg} ({n})</p>
+                  ))}
+              </div>
+            )}
             <div className="overflow-x-auto rounded-lg border border-slate-200">
               <table className="w-full">
                 <thead className="table-head">
@@ -220,6 +239,11 @@ export function ImportDialog({
                         >
                           {t(('import.status.' + row.status) as TranslationKey)}
                         </span>
+                        {row.errors[0] && (
+                          <p className="mt-1 max-w-[220px] whitespace-normal text-[11px] leading-snug text-red-600">
+                            {row.errors[0].field}: {row.errors[0].message}
+                          </p>
+                        )}
                       </td>
                       {preview.columns.map((column) => (
                         <td key={column.key} className="max-w-[180px] truncate text-xs">

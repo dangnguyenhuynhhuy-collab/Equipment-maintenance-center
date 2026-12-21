@@ -640,3 +640,8 @@ ALTER TABLE process_thermal_points ADD COLUMN IF NOT EXISTS machine_code TEXT;
 
 -- extrusion is written 压出 in department names (the plant's term)
 UPDATE departments SET name_zh = replace(name_zh, '挤出', '压出') WHERE name_zh LIKE '%挤出%';
+
+-- workshops left with the old demo names after the demo data was removed take the process names
+UPDATE departments SET name_vi = split_part(code, '-', 1) || ' Luyện su', name_zh = split_part(code, '-', 1) || ' 密炼' WHERE code IN ('TBR-MIX', 'PCR-MIX') AND name_vi = 'Phân xưởng trộn cao su';
+UPDATE departments SET name_vi = split_part(code, '-', 1) || ' Ép đùn - chuẩn bị', name_zh = split_part(code, '-', 1) || ' 压出' WHERE code IN ('TBR-PREP', 'PCR-PREP') AND name_vi = 'Phân xưởng chuẩn bị nguyên liệu';
+UPDATE departments SET name_vi = split_part(code, '-', 1) || ' Lưu hóa', name_zh = split_part(code, '-', 1) || ' 硫化' WHERE code IN ('TBR-VULC', 'PCR-VULC') AND name_vi = 'Phân xưởng lưu hóa';
