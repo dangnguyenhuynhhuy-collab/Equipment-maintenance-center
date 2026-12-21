@@ -326,6 +326,14 @@ async function loadRefMaps(): Promise<Record<string, Map<string, number>>> {
     const rows = await db.query('SELECT id, code FROM ' + table)
     maps[table] = new Map(rows.map((row) => [String(row.code).toLowerCase(), Number(row.id)]))
   }
+  // a factory can also be written by its display name, e.g. the plant's full name
+  const factoryNames = await db.query('SELECT id, name_vi, name_zh FROM factories')
+  for (const row of factoryNames) {
+    for (const name of [row.name_vi, row.name_zh]) {
+      const key = String(name ?? '').trim().toLowerCase()
+      if (key && !maps.factories.has(key)) maps.factories.set(key, Number(row.id))
+    }
+  }
   const samples = await db.query('SELECT id, sample_code FROM oil_samples')
   maps['oil_samples'] = new Map(samples.map((row) => [String(row.sample_code).toLowerCase(), Number(row.id)]))
   const users = await db.query('SELECT id, username FROM users')
