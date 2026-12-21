@@ -148,7 +148,7 @@ router.post(
       once('f:' + code, async () => {
         const r = await db.query('SELECT id FROM factories WHERE code = $1', [code])
         if (r.length) return Number(r[0].id)
-        const ins = await db.query('INSERT INTO factories (code, name_vi, name_zh) VALUES ($1,$2,$3) RETURNING id', [code, 'Nhà máy ' + code, code + ' 工厂'])
+        const ins = await db.query('INSERT INTO factories (code, name_vi, name_zh) VALUES ($1,$2,$3) RETURNING id', [code, code, code])
         return Number(ins[0].id)
       })
     const departmentId = (f: 'TBR' | 'PCR', p: Process) =>

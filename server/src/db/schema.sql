@@ -645,3 +645,8 @@ UPDATE departments SET name_zh = replace(name_zh, '挤出', '压出') WHERE name
 UPDATE departments SET name_vi = split_part(code, '-', 1) || ' Luyện su', name_zh = split_part(code, '-', 1) || ' 密炼' WHERE code IN ('TBR-MIX', 'PCR-MIX') AND name_vi = 'Phân xưởng trộn cao su';
 UPDATE departments SET name_vi = split_part(code, '-', 1) || ' Ép đùn - chuẩn bị', name_zh = split_part(code, '-', 1) || ' 压出' WHERE code IN ('TBR-PREP', 'PCR-PREP') AND name_vi = 'Phân xưởng chuẩn bị nguyên liệu';
 UPDATE departments SET name_vi = split_part(code, '-', 1) || ' Lưu hóa', name_zh = split_part(code, '-', 1) || ' 硫化' WHERE code IN ('TBR-VULC', 'PCR-VULC') AND name_vi = 'Phân xưởng lưu hóa';
+
+-- factories still carrying the demo or the first default name are shown by their code (TBR / PCR); the admin can rename them
+UPDATE factories SET name_vi = code, name_zh = code
+  WHERE (code = 'TBR' AND name_vi = 'Nhà máy lốp xe tải (TBR)') OR (code = 'PCR' AND name_vi = 'Nhà máy lốp xe du lịch (PCR)')
+     OR (name_vi = 'Nhà máy ' || code AND name_zh = code || ' 工厂');
