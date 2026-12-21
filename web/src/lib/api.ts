@@ -120,7 +120,17 @@ export async function downloadFile(path: string, filename: string): Promise<void
     ? await previewBlob(path)
     : await (async () => {
         const res = await fetch('/api' + path, { credentials: 'include' })
-        if (!res.ok) throw new ApiError(res.status, 'Download failed / 下载失败')
+        if (!res.ok) {
+          // show the server's own reason (e.g. no points yet) instead of a bare failure
+          let message = 'Tải file không được (mã ' + res.status + ') / 下载失败'
+          try {
+            const body = (await res.json()) as { message?: string }
+            if (body?.message) message = body.message
+          } catch {
+            // not JSON
+          }
+          throw new ApiError(res.status, message)
+        }
         return res.blob()
       })()
   const blob = response
