@@ -39,13 +39,14 @@ export function OilYearPlan() {
   const [year, setYear] = useState(thisYear)
   const [factory, setFactory] = useState('')
   const [rows, setRows] = useState<Row[] | null>(null)
+  const [source, setSource] = useState<'plan' | 'cycle' | null>(null)
   const [onlyPlanned, setOnlyPlanned] = useState(true)
   const [search, setSearch] = useState('')
 
   useEffect(() => {
     setRows(null)
-    api<{ rows: Row[] }>('/oil-import/plan/year' + buildQuery({ year, factory: factory || undefined }))
-      .then((r) => setRows(r.rows))
+    api<{ rows: Row[]; source?: 'plan' | 'cycle' }>('/oil-import/plan/year' + buildQuery({ year, factory: factory || undefined }))
+      .then((r) => { setRows(r.rows); setSource(r.source ?? null) })
       .catch((e) => { notify('error', e instanceof Error ? e.message : String(e)); setRows([]) })
   }, [year, factory, notify])
 
@@ -82,7 +83,14 @@ export function OilYearPlan() {
     <section className="card overflow-hidden">
       <div className="flex flex-wrap items-center gap-2 border-b border-slate-100 bg-slate-50 px-4 py-2">
         <h3 className="mr-auto text-sm font-semibold text-navy-900">
-          {L('Kế hoạch kiểm tra dầu năm', '年度油品检查计划')} {year}
+          {L('Kế hoạch lấy mẫu dầu năm', '年度油品取样计划')} {year}
+          {source && (
+            <span className="ml-2 text-[11px] font-normal text-slate-500">
+              {source === 'plan'
+                ? L('· theo kế hoạch lấy mẫu đã nhập', '· 按已导入的取样计划')
+                : L('· năm này chưa có kế hoạch lấy mẫu, đang tính theo chu kỳ thay dầu', '· 本年度暂无取样计划，按换油周期推算')}
+            </span>
+          )}
           {rows && <span className="ml-2 font-normal text-slate-500">· {L(stats.planned + ' lượt đến hạn, ' + stats.done + ' đã có mẫu, ' + stats.missed + ' chưa lấy mẫu', stats.planned + ' 次到期，' + stats.done + ' 次已取样，' + stats.missed + ' 次未取样')}</span>}
         </h3>
         <select aria-label={L('Năm', '年份')} className="input-base !w-auto !py-1 text-xs" value={year} onChange={(e) => setYear(Number(e.target.value))}>

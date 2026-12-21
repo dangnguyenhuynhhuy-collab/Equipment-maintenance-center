@@ -17,7 +17,7 @@ export function Sidebar({
   const { t, language } = useI18n()
   const { can } = useAuth()
 
-  const visible = MODULES.filter((module) => can(module.permission))
+  const visible = MODULES.filter((module) => !module.hidden && can(module.permission))
 
   return (
     <aside

@@ -10,7 +10,7 @@ import { writeAudit } from '../lib/audit.js'
 import { clientIp } from '../middleware/auth.js'
 import { buildOilTemplate, parseOilWorkbook, type OilKey, type Process } from '../lib/oilImport.js'
 import { PARAMS, applyStandardSet, upsertOilWithStandards, type ParamCode } from '../lib/oilStandards.js'
-import { buildYearPlan, buildYearPlanWorkbook } from '../lib/oilYearPlan.js'
+import { buildTestPlanYear, buildYearPlan, buildYearPlanWorkbook, hasTestPlans } from '../lib/oilYearPlan.js'
 
 /**
  * Import of the lubrication team's own oil files / 润滑油文件导入:
@@ -285,13 +285,20 @@ const yearQuery = z.object({
   factory: z.enum(['TBR', 'PCR']).optional().or(z.literal('').transform(() => undefined))
 })
 
+/** The grid follows the sampling plan when the year has one, else the oil change cycle. */
+async function planSource(raw: unknown, year: number, factory?: string): Promise<'plan' | 'cycle'> {
+  if (raw === 'plan' || raw === 'cycle') return raw
+  return (await hasTestPlans(year, factory)) ? 'plan' : 'cycle'
+}
+
 /** Yearly inspection plan, month by month / 年度油品检查计划. */
 router.get(
   '/plan/year',
   requirePermission(PERMISSIONS.PLAN_VIEW),
   asyncHandler(async (req, res) => {
     const q = yearQuery.parse(req.query)
-    res.json({ year: q.year, rows: await buildYearPlan(q.year, q.factory) })
+    const source = await planSource(req.query.source, q.year, q.factory)
+    res.json({ year: q.year, source, rows: source === 'plan' ? await buildTestPlanYear(q.year, q.factory) : await buildYearPlan(q.year, q.factory) })
   })
 )
 
@@ -300,7 +307,8 @@ router.get(
   requirePermission(PERMISSIONS.PLAN_VIEW),
   asyncHandler(async (req, res) => {
     const q = yearQuery.parse(req.query)
-    const buf = await buildYearPlanWorkbook(await buildYearPlan(q.year, q.factory), q.year)
+    const source = await planSource(req.query.source, q.year, q.factory)
+    const buf = await buildYearPlanWorkbook(source === 'plan' ? await buildTestPlanYear(q.year, q.factory) : await buildYearPlan(q.year, q.factory), q.year, source)
     res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
     res.setHeader('Content-Disposition', 'attachment; filename="ke-hoach-kiem-tra-dau-' + q.year + (q.factory ? '-' + q.factory : '') + '.xlsx"')
     res.send(buf)

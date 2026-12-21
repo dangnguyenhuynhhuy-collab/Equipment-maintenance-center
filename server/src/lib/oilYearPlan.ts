@@ -155,10 +155,83 @@ export async function buildYearPlan(year: number, factory?: string): Promise<Yea
   })
 }
 
+/** Does the year have imported / created test plans (Kế hoạch lấy mẫu dầu)? */
+export async function hasTestPlans(year: number, factory?: string): Promise<boolean> {
+  const params: unknown[] = [year + '-01-01', year + '-12-31']
+  let where = 'tp.sampling_date BETWEEN $1::date AND $2::date'
+  if (factory) { params.push(factory); where += ' AND f.code = $3' }
+  const r = await db.query('SELECT 1 FROM test_plans tp JOIN factories f ON f.id = tp.factory_id WHERE ' + where + ' LIMIT 1', params)
+  return r.length > 0
+}
+
+/**
+ * The same month grid, but the planned months come from the sampling plan
+ * (test_plans) instead of the oil change cycle. A month counts as done when
+ * its plan is completed or a sample of that point was taken in that month.
+ */
+export async function buildTestPlanYear(year: number, factory?: string): Promise<YearPlanRow[]> {
+  const params: unknown[] = [year + '-01-01', year + '-12-31']
+  let where = 'tp.sampling_date BETWEEN $1::date AND $2::date AND tp.sampling_point_id IS NOT NULL'
+  if (factory) { params.push(factory); where += ' AND f.code = $3' }
+  const plans = await db.query(
+    [
+      'SELECT tp.sampling_point_id AS point_id, tp.sampling_date, tp.status, tp.actual_sampling_date,',
+      '  sp.name_vi, sp.name_zh, sp.component, sp.last_oil_change, sp.change_cycle_months, sp.next_oil_change,',
+      '  e.id AS equipment_id, e.code AS equipment_code, f.code AS factory_code, d.code AS department_code',
+      'FROM test_plans tp JOIN sampling_points sp ON sp.id = tp.sampling_point_id',
+      'JOIN equipment e ON e.id = tp.equipment_id JOIN factories f ON f.id = tp.factory_id JOIN departments d ON d.id = tp.department_id',
+      'WHERE ' + where,
+      'ORDER BY f.code, d.code, e.code, sp.id, tp.sampling_date'
+    ].join('\n'),
+    params
+  )
+  if (!plans.length) return []
+  const pointIds = [...new Set(plans.map((p) => Number(p.point_id)))]
+  const samples = await db.query(
+    'SELECT sampling_point_id, sampling_date FROM oil_samples WHERE sampling_point_id = ANY($1::int[]) AND sampling_date BETWEEN $2::date AND $3::date',
+    [pointIds, year + '-01-01', year + '-12-31']
+  )
+  const rows = new Map<number, YearPlanRow>()
+  const today = iso(new Date())
+  for (const p of plans) {
+    const id = Number(p.point_id)
+    let r = rows.get(id)
+    if (!r) {
+      const last = day(p.last_oil_change)
+      const next = day(p.next_oil_change)
+      r = {
+        pointId: id, factory: String(p.factory_code), process: String(p.department_code), equipmentCode: String(p.equipment_code),
+        nameVi: String(p.name_vi), nameZh: String(p.name_zh), component: p.component ? String(p.component) : null,
+        lastChange: last, cycleMonths: p.change_cycle_months === null ? null : Number(p.change_cycle_months), nextDue: next,
+        plan: {}, actual: {}, done: {}, changed: last && last.startsWith(String(year)) ? Number(last.slice(5, 7)) : null,
+        overdue: false, noDate: false
+      }
+      rows.set(id, r)
+    }
+    const d = day(p.sampling_date)!
+    const m = Number(d.slice(5, 7))
+    ;(r.plan[m] ??= []).push(d)
+    if (String(p.status) === 'COMPLETED') r.done[m] = true
+  }
+  for (const s of samples) {
+    const r = rows.get(Number(s.sampling_point_id))
+    if (!r) continue
+    const d = day(s.sampling_date)!
+    const m = Number(d.slice(5, 7))
+    ;(r.actual[m] ??= []).push(d)
+    if (r.plan[m]) r.done[m] = true
+  }
+  for (const r of rows.values()) {
+    for (const m of Object.keys(r.plan).map(Number)) if (!r.done[m]) r.done[m] = false
+    r.overdue = Object.entries(r.plan).some(([m, ds]) => !r.done[Number(m)] && ds.some((x) => x < today))
+  }
+  return [...rows.values()]
+}
+
 const PROCESS_ZH: Record<string, string> = { MIX: '密炼', PREP: '压出', BLD: '成型', VULC: '硫化' }
 
 /** Workbook in the layout of the plan files: two rows per point (计划 / 实际), one column per month. */
-export async function buildYearPlanWorkbook(rows: YearPlanRow[], year: number): Promise<Buffer> {
+export async function buildYearPlanWorkbook(rows: YearPlanRow[], year: number, source: 'plan' | 'cycle' = 'cycle'): Promise<Buffer> {
   const wb = new ExcelJS.Workbook()
   const ws = wb.addWorksheet('Kế hoạch ' + year + ' 计划')
   ws.addRow(['Kế hoạch kiểm tra dầu năm ' + year + ' / ' + year + '年油品检查计划'])
@@ -204,10 +277,11 @@ export async function buildYearPlanWorkbook(rows: YearPlanRow[], year: number): 
   const g = wb.addWorksheet('Ghi chú 说明')
   g.getColumn(1).width = 110
   for (const line of [
+    source === 'plan' ? 'Hàng Kế hoạch: tháng lấy mẫu theo kế hoạch lấy mẫu dầu (số là ngày). Xanh lá: kế hoạch đã hoàn thành hoặc đã có mẫu trong tháng. Đỏ: đã qua ngày mà chưa có mẫu.' : '',
     'Hàng Kế hoạch: tháng đến hạn kiểm tra theo chu kỳ (số là ngày). Xanh dương: chưa đến hạn. Xanh lá: đã có mẫu dầu trong khoảng 60 ngày trước đến 30 ngày sau ngày đến hạn. Đỏ: đã qua hạn mà chưa có mẫu.',
     'Hàng Thực tế: ✓ và ngày của các mẫu dầu đã lấy trong tháng.',
     'Ngày đến hạn = lần thay dầu gần nhất + chu kỳ. Điểm chưa có ngày thay dầu thì chưa tính được kế hoạch.',
     '计划行：蓝色未到期；绿色到期前60天至到期后30天内已取样；红色已过期未取样。实际行：当月取样日期。'
-  ]) g.addRow([line])
+  ]) if (line) g.addRow([line])
   return Buffer.from(await wb.xlsx.writeBuffer())
 }

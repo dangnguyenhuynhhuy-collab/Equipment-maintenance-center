@@ -357,8 +357,13 @@ Các module chưa triển khai hiển thị trang thông báo **phạm vi chức
 
 **Export:** `.xlsx` (ExcelJS) hoặc `.csv` (UTF-8 BOM để Excel hiển thị đúng tiếng Việt / Trung).
 Danh mục: Oil Master · Equipment · Standards (toàn bộ tiêu chuẩn của mọi loại dầu).
-Phase 3 bổ sung: **Kế hoạch kiểm nghiệm** · **Mẫu dầu** · **Kết quả kiểm nghiệm**
+Phase 3 bổ sung: **Kế hoạch lấy mẫu dầu** · **Mẫu dầu** · **Kết quả kiểm tra mẫu**
 (kết quả xuất theo đúng bộ lọc đang áp dụng: thời gian, thiết bị, loại dầu, phân loại trạng thái).
+
+**Quản lý kiểm nghiệm (menu):** chỉ còn hai mục.
+- **Kế hoạch lấy mẫu dầu** (`/test-plan`): tab *Lịch lấy mẫu theo năm* (lưới 计划 / 实际 theo tháng; nếu năm đó đã nhập kế hoạch lấy mẫu thì theo kế hoạch đó, chưa có thì tính theo chu kỳ thay dầu), *Danh sách kế hoạch* (nhập / xoá hàng loạt / xuất Excel) và *Hạn thay dầu*.
+- **Kết quả kiểm tra mẫu** (`/results`): nút *Nhập file kiểm dầu* mở trang nhập file ngay tại chỗ; nhập kết quả sẽ tự đánh dấu kế hoạch lấy mẫu tương ứng là đã hoàn thành.
+Các trang *Mẫu dầu* (`/samples`), *Kế hoạch thay dầu* (`/oil-plan`) và *Nhập file kiểm dầu* (`/oil-import`) vẫn mở được qua nút trong hai trang trên, chỉ không hiện ở menu.
 
 **Bốn loại dữ liệu import:** `oil_master` · `equipment` · `test_plan` · `result`.
 Với kết quả kiểm nghiệm, server tự tra cứu **tiêu chuẩn đã cấu hình** theo loại dầu của mẫu để điền

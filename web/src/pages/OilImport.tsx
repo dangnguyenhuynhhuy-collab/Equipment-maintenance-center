@@ -181,7 +181,7 @@ export function OilImport({ embedded = false, onImported }: { embedded?: boolean
                 {pending && <button type="button" className="btn-primary" disabled={busy} onClick={() => void commitAll()}>{busy ? L('Đang xử lý…', '处理中…') : L('Nhập tất cả', '全部导入')}</button>}
                 {!pending && !busy && (
                   <span className="text-[12px] text-slate-500">
-                    <Link className="text-navy-700 underline" to="/results">{L('Xem kết quả', '查看结果')}</Link> · <Link className="text-navy-700 underline" to="/oil-plan">{L('Xem kế hoạch thay dầu', '查看换油计划')}</Link>
+                    <Link className="text-navy-700 underline" to="/results">{L('Xem kết quả', '查看结果')}</Link> · <Link className="text-navy-700 underline" to="/test-plan">{L('Xem kế hoạch lấy mẫu', '查看取样计划')}</Link>
                   </span>
                 )}
               </div>

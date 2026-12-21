@@ -18,6 +18,7 @@ import { Modal } from '../components/Modal'
 import { ConfirmDialog } from '../components/ConfirmDialog'
 import { ImportDialog } from '../components/ImportDialog'
 import { OilImport } from './OilImport'
+import { Link } from 'react-router-dom'
 import { StatusBadge } from '../components/StatusBadge'
 import { StatCard } from '../components/StatCard'
 import { useToast } from '../components/Toast'
@@ -296,6 +297,7 @@ export function Results() {
                 {language === 'zh' ? '导入油品检测文件' : 'Nhập file kiểm dầu'}
               </button>
             )}
+            <Link to="/samples" className="btn-ghost">{language === 'zh' ? '油样清单' : 'Danh sách mẫu dầu'}</Link>
             <button type="button" className="btn-ghost" onClick={() => void exportFile('xlsx')}>
               <IconDownload size={16} />
               {t('action.export')}

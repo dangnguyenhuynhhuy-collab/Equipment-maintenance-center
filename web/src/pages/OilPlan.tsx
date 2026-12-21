@@ -37,7 +37,7 @@ const STATUS = {
 } as const
 
 /** Oil change plan per lubrication point / 换油计划. */
-export function OilPlan() {
+export function OilPlan({ embedded = false }: { embedded?: boolean } = {}) {
   const { language } = useI18n()
   const L = (vi: string, zh: string) => (language === 'zh' ? zh : vi)
   const { notify } = useToast()
@@ -45,7 +45,7 @@ export function OilPlan() {
   const [status, setStatus] = useState<string>('')
   const [component, setComponent] = useState<string>('')
   const [search, setSearch] = useState('')
-  const [tab, setTab] = useState<'year' | 'due'>('year')
+  const [tab, setTab] = useState<'year' | 'due'>(embedded ? 'due' : 'year')
   const { can } = useAuth()
   const [clearOpen, setClearOpen] = useState(false)
   const [reload, setReload] = useState(0)
@@ -77,7 +77,16 @@ export function OilPlan() {
 
   return (
     <div>
-      <PageHeader
+      {embedded ? (
+        <div className="mb-3 flex flex-wrap items-center justify-end gap-2">
+          <Link to="/oil-import" className="btn-ghost">{L('Nhập file kế hoạch thay dầu', '导入换油计划文件')}</Link>
+          {!DEMO_MODE && can('oil_master.edit') && (
+            <button type="button" className="btn-ghost border-red-200 text-red-600 hover:bg-red-50" onClick={() => setClearOpen(true)}>
+              {L('Xoá kế hoạch thay dầu', '删除换油计划')}
+            </button>
+          )}
+        </div>
+      ) : <PageHeader
         title={L('Kế hoạch thay dầu', '换油计划')}
         subtitle={L('Lịch kiểm tra dầu từng tháng, lần thay dầu gần nhất, chu kỳ và ngày đến hạn của từng hộp số, trạm thủy lực', '月度油品检查计划，各减速机、液压站的上次换油、周期与到期日')}
         actions={
@@ -90,7 +99,7 @@ export function OilPlan() {
             )}
           </>
         }
-      />
+      />}
       <BulkDeleteDialog
         open={clearOpen}
         kind="oil-plan"
@@ -102,7 +111,7 @@ export function OilPlan() {
         onDone={() => { setClearOpen(false); setReload((k) => k + 1) }}
       />
 
-      <div className="mb-4 flex gap-2">
+      <div className={'mb-4 flex gap-2' + (embedded ? ' hidden' : '')}>
         {([['year', L('Kế hoạch kiểm tra theo năm', '年度检查计划')], ['due', L('Hạn thay dầu', '换油到期')]] as const).map(([k, label]) => (
           <button key={k} type="button" onClick={() => setTab(k)}
             className={'rounded-full border px-3 py-1 text-[12.5px] ' + (tab === k ? 'border-navy-700 bg-navy-700 text-white' : 'border-slate-200 bg-white text-slate-700 hover:border-navy-300')}>

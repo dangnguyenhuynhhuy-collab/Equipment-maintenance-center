@@ -10,6 +10,8 @@ import { Modal } from '../components/Modal'
 import { ConfirmDialog } from '../components/ConfirmDialog'
 import { EntityForm, type FieldDef } from '../components/EntityForm'
 import { ImportDialog } from '../components/ImportDialog'
+import { OilYearPlan } from '../components/OilYearPlan'
+import { OilPlan } from './OilPlan'
 import { ProcessBadge } from '../components/StatusBadge'
 import { StatCard } from '../components/StatCard'
 import { useToast } from '../components/Toast'
@@ -158,6 +160,7 @@ export function TestPlan() {
   const [deleteBusy, setDeleteBusy] = useState(false)
   const [importOpen, setImportOpen] = useState(false)
   const [bulkOpen, setBulkOpen] = useState(false)
+  const [view, setView] = useState<'year' | 'list' | 'due'>('year')
 
   const load = useCallback(async () => {
     setLoading(true)
@@ -503,6 +506,18 @@ export function TestPlan() {
         }
       />
 
+      <div className="mb-4 flex flex-wrap gap-2">
+        {([['year', language === 'zh' ? '年度取样计划' : 'Lịch lấy mẫu theo năm'], ['list', language === 'zh' ? '计划明细' : 'Danh sách kế hoạch'], ['due', language === 'zh' ? '换油到期' : 'Hạn thay dầu']] as const).map(([k, label]) => (
+          <button key={k} type="button" onClick={() => setView(k)}
+            className={'rounded-full border px-3 py-1 text-[12.5px] ' + (view === k ? 'border-navy-700 bg-navy-700 text-white' : 'border-slate-200 bg-white text-slate-700 hover:border-navy-300')}>
+            {label}
+          </button>
+        ))}
+      </div>
+
+      {view === 'year' && <OilYearPlan />}
+      {view === 'due' && <OilPlan embedded />}
+      {view === 'list' && (<>
       <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
         <StatCard label={t('common.total')} value={formatNumber(summary.total)} icon={<IconCalendar size={20} />} tone="navy" />
         <StatCard label={t('plan.completed')} value={formatNumber(summary.completed)} icon={<IconCalendar size={20} />} tone="green" />
@@ -670,6 +685,8 @@ export function TestPlan() {
       </div>
 
       {loading && <div className="card p-10 text-center text-sm text-slate-500">{t('loading')}</div>}
+
+      </>)}
 
       <Modal
         open={formOpen}

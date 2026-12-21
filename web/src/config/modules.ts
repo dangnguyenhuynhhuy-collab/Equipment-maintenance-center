@@ -26,6 +26,8 @@ export type ModuleDef = {
   permission: string
   phase: 1 | 2 | 3 | 4 | 5
   implemented: boolean
+  /** reachable from other pages but not listed in the sidebar */
+  hidden?: boolean
 }
 
 export const MODULES: ModuleDef[] = [
@@ -35,9 +37,9 @@ export const MODULES: ModuleDef[] = [
   { path: '/oil-master', labelKey: 'nav.oilMaster', group: 'master', icon: IconOil, permission: 'oil_master.view', phase: 2, implemented: true },
   { path: '/equipment', labelKey: 'nav.equipment', group: 'master', icon: IconEquipment, permission: 'equipment.view', phase: 2, implemented: true },
   { path: '/test-plan', labelKey: 'nav.testPlan', group: 'testing', icon: IconCalendar, permission: 'plan.view', phase: 3, implemented: true },
-  { path: '/samples', labelKey: 'nav.sample', group: 'testing', icon: IconFlask, permission: 'sample.view', phase: 3, implemented: true },
-  { path: '/oil-plan', labelKey: 'nav.oilPlan', group: 'testing', icon: IconCalendar, permission: 'plan.view', phase: 3, implemented: true },
-  { path: '/oil-import', labelKey: 'nav.oilImport', group: 'testing', icon: IconFlask, permission: 'result.import', phase: 3, implemented: true },
+  { path: '/samples', labelKey: 'nav.sample', group: 'testing', icon: IconFlask, permission: 'sample.view', phase: 3, implemented: true, hidden: true },
+  { path: '/oil-plan', labelKey: 'nav.oilPlan', group: 'testing', icon: IconCalendar, permission: 'plan.view', phase: 3, implemented: true, hidden: true },
+  { path: '/oil-import', labelKey: 'nav.oilImport', group: 'testing', icon: IconFlask, permission: 'result.import', phase: 3, implemented: true, hidden: true },
   { path: '/results', labelKey: 'nav.results', group: 'testing', icon: IconChart, permission: 'result.view', phase: 3, implemented: true },
   { path: '/analysis', labelKey: 'nav.analysis', group: 'analysis', icon: IconChart, permission: 'analysis.view', phase: 4, implemented: true },
   { path: '/abnormality', labelKey: 'nav.abnormality', group: 'analysis', icon: IconWarning, permission: 'abnormality.view', phase: 4, implemented: true },
