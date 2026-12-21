@@ -51,7 +51,7 @@ type Entry = { file: File; preview: Preview | null; error: string | null; done: 
 const usable = (r: ResultRow) => !r.alreadyImported && r.oil !== null && r.testDate !== null
 
 /** Import of the team's own oil files / 导入油品检测、换油计划与供应商结果文件. */
-export function OilImport() {
+export function OilImport({ embedded = false, onImported }: { embedded?: boolean; onImported?: () => void } = {}) {
   const { language } = useI18n()
   const L = (vi: string, zh: string) => (language === 'zh' ? zh : vi)
   const { notify } = useToast()
@@ -115,6 +115,7 @@ export function OilImport() {
       setEntries([...next])
     }
     setBusy(false)
+    onImported?.()
     notify('success', L('Đã nhập ' + samples + ' mẫu dầu và ' + plan + ' điểm kế hoạch', '已导入 ' + samples + ' 个油样、' + plan + ' 个计划点'))
   }
 
@@ -123,7 +124,14 @@ export function OilImport() {
 
   return (
     <div>
-      <PageHeader
+      {embedded ? (
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+          <p className="text-xs text-slate-500">{L('Chọn file kết quả kiểm dầu hằng tháng của bộ phận hoặc file mẫu đã điền, xem trước rồi bấm Nhập tất cả.', '选择部门月度油品检测结果文件或已填写的模板，预览后点击全部导入。')}</p>
+          <button type="button" className="btn-ghost" onClick={() => void downloadFile('/oil-import/template', 'mau-nhap-kiem-dau.xlsx').catch((e) => notify('error', e instanceof Error ? e.message : String(e)))}>
+            {L('Tải file mẫu Excel', '下载 Excel 模板')}
+          </button>
+        </div>
+      ) : <PageHeader
         title={L('Nhập file kiểm dầu', '导入油品检测文件')}
         subtitle={L('Kết quả kiểm dầu hằng tháng, kết quả nhà cung ứng và kế hoạch thay dầu theo chu kỳ, đúng mẫu file Excel của bộ phận hoặc file mẫu của app', '月度油品检测结果、供应商检测结果及周期换油计划，按部门原有 Excel 格式或系统模板导入')}
         actions={DEMO_MODE ? undefined : (
@@ -138,7 +146,7 @@ export function OilImport() {
             )}
           </>
         )}
-      />
+      />}
       <BulkDeleteDialog
         open={clearOpen}
         kind="oil-results"

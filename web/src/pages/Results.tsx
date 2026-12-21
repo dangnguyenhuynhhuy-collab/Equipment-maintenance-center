@@ -17,7 +17,7 @@ import { EmptyState } from '../components/EmptyState'
 import { Modal } from '../components/Modal'
 import { ConfirmDialog } from '../components/ConfirmDialog'
 import { ImportDialog } from '../components/ImportDialog'
-import { useNavigate } from 'react-router-dom'
+import { OilImport } from './OilImport'
 import { StatusBadge } from '../components/StatusBadge'
 import { StatCard } from '../components/StatCard'
 import { useToast } from '../components/Toast'
@@ -44,7 +44,6 @@ function classify(value: number | null, standard: ResultParameter): ConditionSta
 
 export function Results() {
   const { t, language } = useI18n()
-  const navigate = useNavigate()
   const { can } = useAuth()
   const { notify } = useToast()
 
@@ -86,6 +85,7 @@ export function Results() {
   const [deleteTarget, setDeleteTarget] = useState<ResultItem | null>(null)
   const [deleteBusy, setDeleteBusy] = useState(false)
   const [importOpen, setImportOpen] = useState(false)
+  const [oilImportOpen, setOilImportOpen] = useState(false)
 
   const load = useCallback(async () => {
     setLoading(true)
@@ -291,7 +291,7 @@ export function Results() {
               {t('common.total')}: {formatNumber(summary.total)}
             </span>
             {!DEMO_MODE && can('result.import') && (
-              <button type="button" className="btn-ghost" onClick={() => navigate('/oil-import')}>
+              <button type="button" className="btn-ghost" onClick={() => setOilImportOpen(true)}>
                 <IconUpload size={16} />
                 {language === 'zh' ? '导入油品检测文件' : 'Nhập file kiểm dầu'}
               </button>
@@ -757,6 +757,16 @@ export function Results() {
         onCancel={() => setDeleteTarget(null)}
         onConfirm={confirmDelete}
       />
+
+      <Modal
+        open={oilImportOpen}
+        title={language === 'zh' ? '导入油品检测结果' : 'Nhập kết quả kiểm dầu'}
+        subtitle={language === 'zh' ? '与“导入油品检测文件”页面相同' : 'Giống trang "Nhập file kiểm dầu"'}
+        size="xl"
+        onClose={() => { setOilImportOpen(false); void load() }}
+      >
+        <OilImport embedded onImported={() => void load()} />
+      </Modal>
 
       <ImportDialog
         open={importOpen}
