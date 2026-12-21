@@ -51,7 +51,7 @@ export const DICT = {
   'login.submit': { vi: 'Đăng nhập', zh: '登录' },
   'login.loading': { vi: 'Đang kiểm tra thông tin đăng nhập...', zh: '正在验证登录信息...' },
   'login.error': { vi: 'Đăng nhập không thành công', zh: '登录失败' },
-  'login.feature1': { vi: 'Ảnh nhiệt theo công đoạn luyện su, ép đùn, thành hình, lưu hóa', zh: '密炼、挤出、成型、硫化各工序红外热像' },
+  'login.feature1': { vi: 'Ảnh nhiệt theo công đoạn luyện su, ép đùn, thành hình, lưu hóa', zh: '密炼、压出、成型、硫化各工序红外热像' },
   'login.feature2': { vi: 'Rung động, tình trạng hộp số và phân tích dầu bôi trơn', zh: '振动、齿轮箱状态与润滑油分析' },
   'login.feature3': { vi: 'Theo dõi sự cố, MTTR và MTBF theo tháng', zh: '按月跟踪故障、MTTR 与 MTBF' },
   'login.feature4': { vi: 'Báo cáo bảo trì tháng song ngữ Việt – Trung, xuất Excel', zh: '中越双语设备保全月报，支持 Excel 导出' },

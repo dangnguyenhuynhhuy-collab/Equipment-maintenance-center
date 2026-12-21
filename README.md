@@ -67,7 +67,7 @@ Khi nhập điểm từ Excel có thể tick **Xoá các điểm DEMO**.
 
 | Module | Đường dẫn | Nội dung |
 |---|---|---|
-| Ảnh nhiệt công đoạn / 工序红外热像 | `/process-thermal` | Điểm đo theo 4 công đoạn **luyện su, ép đùn, thành hình, lưu hóa** (密炼、挤出、成型、硫化); loại điểm: đấu nối điện, thân động cơ, hộp giảm tốc, ổ trục, thủy lực; ngưỡng cảnh báo / nguy hiểm riêng từng điểm; biểu đồ xu hướng; nhập số liệu trên app hoặc bằng file Excel mẫu |
+| Ảnh nhiệt công đoạn / 工序红外热像 | `/process-thermal` | Điểm đo theo 4 công đoạn **luyện su, ép đùn, thành hình, lưu hóa** (密炼、压出、成型、硫化); loại điểm: đấu nối điện, thân động cơ, hộp giảm tốc, ổ trục, thủy lực; ngưỡng cảnh báo / nguy hiểm riêng từng điểm; biểu đồ xu hướng; nhập số liệu trên app hoặc bằng file Excel mẫu |
 | Báo cáo bảo trì tháng / 设备保全月报 | `/maintenance-report` | Tự tổng hợp ảnh nhiệt, rung động cấp C/D, kế hoạch tháng tới kèm đề xuất xử lý; chế độ **song ngữ / tiếng Việt / tiếng Trung**; sao chép văn bản, **xuất Excel** |
 | Dashboard | `/dashboard` | Khối tóm tắt bảo trì ở đầu trang |
 

@@ -130,7 +130,7 @@ export function ProcessThermal() {
     <div>
       <PageHeader
         title={L('Ảnh nhiệt theo công đoạn', '各工序红外热像')}
-        subtitle={L('Luyện su, ép đùn, thành hình, lưu hóa: điểm đo cố định, chỉ nhập nhiệt độ', '密炼、挤出、成型、硫化：固定测点，只录入温度')}
+        subtitle={L('Luyện su, ép đùn, thành hình, lưu hóa: điểm đo cố định, chỉ nhập nhiệt độ', '密炼、压出、成型、硫化：固定测点，只录入温度')}
         actions={canEdit ? (
           <>
             {(data?.areas?.length ?? 0) > 0 && <button type="button" className="btn-primary" onClick={() => setBatchOpen(true)}>{L('Nhập kết quả đo', '录入测温结果')}</button>}

@@ -9,7 +9,7 @@ export const THERMAL_COMPONENTS = ['ELECTRICAL', 'MOTOR', 'GEARBOX', 'BEARING', 
 
 export const PROCESS_LABEL: Record<string, Bi> = {
   MIXING: { vi: 'Luyện su', zh: '密炼' },
-  EXTRUSION: { vi: 'Ép đùn', zh: '挤出' },
+  EXTRUSION: { vi: 'Ép đùn', zh: '压出' },
   BUILDING: { vi: 'Thành hình', zh: '成型' },
   CURING: { vi: 'Lưu hóa', zh: '硫化' }
 }

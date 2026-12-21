@@ -25,7 +25,7 @@ type Row = {
 
 const PROCESS: Record<string, { vi: string; zh: string }> = {
   MIX: { vi: 'Luyện su', zh: '密炼' },
-  PREP: { vi: 'Ép đùn', zh: '挤出' },
+  PREP: { vi: 'Ép đùn', zh: '压出' },
   BLD: { vi: 'Thành hình', zh: '成型' },
   VULC: { vi: 'Lưu hóa', zh: '硫化' }
 }

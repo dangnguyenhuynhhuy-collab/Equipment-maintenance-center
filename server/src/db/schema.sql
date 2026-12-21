@@ -638,5 +638,5 @@ CREATE TABLE IF NOT EXISTS thermal_plan_items (
 ALTER TABLE process_thermal_points ADD COLUMN IF NOT EXISTS area TEXT;
 ALTER TABLE process_thermal_points ADD COLUMN IF NOT EXISTS machine_code TEXT;
 
--- extrusion is written 挤出 (not 压出) in department names
-UPDATE departments SET name_zh = replace(name_zh, '压出', '挤出') WHERE name_zh LIKE '%压出%';
+-- extrusion is written 压出 in department names (the plant's term)
+UPDATE departments SET name_zh = replace(name_zh, '挤出', '压出') WHERE name_zh LIKE '%挤出%';
