@@ -9,6 +9,8 @@ import { PERMISSIONS } from '../lib/permissions.js'
 import { writeAudit } from '../lib/audit.js'
 import { clientIp } from '../middleware/auth.js'
 import { buildOilTemplate, parseOilWorkbook, type OilKey, type Process } from '../lib/oilImport.js'
+import { PARAMS, applyStandardSet, upsertOilWithStandards, type ParamCode } from '../lib/oilStandards.js'
+import { buildYearPlan, buildYearPlanWorkbook } from '../lib/oilYearPlan.js'
 
 /**
  * Import of the lubrication team's own oil files / 润滑油文件导入:
@@ -126,29 +128,6 @@ const commitBody = z.object({
   plan: z.array(planRow).max(5000).default([])
 })
 
-const PARAMS: Record<string, { vi: string; zh: string; unit: string }> = {
-  VISCOSITY_40: { vi: 'Độ nhớt động học ở 40°C', zh: '40°C 运动粘度', unit: 'mm²/s' },
-  TAN: { vi: 'Chỉ số axit (TAN)', zh: '酸值 (TAN)', unit: 'mgKOH/g' },
-  WATER: { vi: 'Hàm lượng nước', zh: '水分', unit: '%' },
-  FLASH_POINT: { vi: 'Điểm chớp cháy', zh: '闪点', unit: '°C' },
-  NAS: { vi: 'Độ sạch NAS', zh: 'NAS 清洁度', unit: '-' }
-}
-
-/** Limits written in the sections' files; warning and critical bands are a first proposal to confirm. */
-function standardsFor(oil: OilKey) {
-  const g = oil.grade
-  const hyd = oil.kind === 'HYD'
-  const water = hyd ? 0.05 : 0.5
-  const rows: Array<[string, number | null, number | null, number | null, number | null, number | null, number | null]> = [
-    // code, limitMin, limitMax, warnMin, warnMax, critMin, critMax
-    ['VISCOSITY_40', g * 0.9, g * 1.1, g * 0.93, g * 1.07, g * 0.85, g * 1.15],
-    ['TAN', null, 0.5, null, 0.45, null, 0.8],
-    ['WATER', null, water, null, water * 0.8, null, water * 2],
-    ['FLASH_POINT', 200, null, 210, null, 180, null]
-  ]
-  if (hyd) rows.push(['NAS', null, 9, null, 8, null, 11])
-  return rows
-}
 
 router.post(
   '/commit',
@@ -185,23 +164,7 @@ router.post(
       once('o:' + oil.code, async () => {
         const r = await db.query('SELECT id FROM oil_master WHERE code = $1', [oil.code])
         if (r.length) return Number(r[0].id)
-        const hyd = oil.kind === 'HYD'
-        const ins = await db.query(
-          'INSERT INTO oil_master (code, name_vi, name_zh, oil_type, iso_vg, viscosity_grade, standard_viscosity, reference_temperature, water_limit, nas_limit, tan_limit, notes) VALUES ($1,$2,$3,$4,$5,$6,$7,40,$8,$9,0.5,$10) RETURNING id',
-          [
-            oil.code, (hyd ? 'Dầu thủy lực VG ' : 'Dầu bánh răng VG ') + oil.grade, oil.grade + (hyd ? '号液压油' : '号齿轮油'),
-            hyd ? 'HYDRAULIC_OIL' : 'GEAR_OIL', 'VG' + oil.grade, 'ISO VG ' + oil.grade, oil.grade, hyd ? 0.05 : 0.5, hyd ? 9 : null,
-            'Tạo khi nhập file kiểm dầu. Giới hạn theo file; mức cảnh báo / nguy hiểm là đề xuất, cần xác nhận. / 导入时创建，预警及危险值待确认。'
-          ]
-        )
-        const id = Number(ins[0].id)
-        for (const [code, lmin, lmax, wmin, wmax, cmin, cmax] of standardsFor(oil)) {
-          const p = PARAMS[code]
-          await db.query(
-            'INSERT INTO oil_standards (oil_master_id, parameter_code, parameter_name_vi, parameter_name_zh, unit, limit_type, limit_min, limit_max, warn_min, warn_max, crit_min, crit_max, is_active) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,TRUE) ON CONFLICT (oil_master_id, parameter_code) DO NOTHING',
-            [id, code, p.vi, p.zh, p.unit, lmin !== null && lmax !== null ? 'RANGE' : lmax !== null ? 'MAX' : 'MIN', lmin, lmax, wmin, wmax, cmin, cmax]
-          )
-        }
+        const id = await upsertOilWithStandards((sql, params) => db.query(sql, params as unknown[]), oil.code, oil.grade, oil.kind === 'HYD', false)
         created.oils++
         return id
       })
@@ -251,7 +214,7 @@ router.post(
       for (const [code, value] of Object.entries(r.values)) {
         if (value === null || value === undefined) continue
         const st = await db.query('SELECT id, limit_min, limit_max FROM oil_standards WHERE oil_master_id = $1 AND parameter_code = $2 AND is_active = TRUE', [oid, code])
-        const p = PARAMS[code]
+        const p = PARAMS[code as ParamCode]
         await db.query(
           'INSERT INTO laboratory_results (sample_id, test_date, parameter_code, parameter_name_vi, parameter_name_zh, test_value, unit, standard_id, standard_lower_limit, standard_upper_limit, laboratory, entered_by) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)',
           [sampleId, r.testDate, code, p.vi, p.zh, value, p.unit, st.length ? Number(st[0].id) : null, st.length ? st[0].limit_min : null, st.length ? st[0].limit_max : null, lab, userId]
@@ -280,6 +243,48 @@ router.post(
       userId, userName: req.user!.username, ipAddress: clientIp(req)
     })
     res.json(created)
+  })
+)
+
+/** Writes the oil standard set 46 / 220 / 320 again (overwrites their limits) / 重新写入 46/220/320 油品标准. */
+router.post(
+  '/standards/apply',
+  requirePermission(PERMISSIONS.OIL_MASTER_EDIT),
+  asyncHandler(async (req, res) => {
+    const out = await applyStandardSet()
+    await writeAudit({
+      entityType: 'oil_standards', entityId: 0, action: 'UPDATE', fieldName: 'standard_set',
+      oldValue: null, newValue: out.oils.join(', '),
+      userId: req.user!.id, userName: req.user!.username, ipAddress: clientIp(req)
+    })
+    res.json(out)
+  })
+)
+
+const yearQuery = z.object({
+  year: z.coerce.number().int().min(2000).max(2100).default(new Date().getFullYear()),
+  factory: z.enum(['TBR', 'PCR']).optional().or(z.literal('').transform(() => undefined))
+})
+
+/** Yearly inspection plan, month by month / 年度油品检查计划. */
+router.get(
+  '/plan/year',
+  requirePermission(PERMISSIONS.PLAN_VIEW),
+  asyncHandler(async (req, res) => {
+    const q = yearQuery.parse(req.query)
+    res.json({ year: q.year, rows: await buildYearPlan(q.year, q.factory) })
+  })
+)
+
+router.get(
+  '/plan/year.xlsx',
+  requirePermission(PERMISSIONS.PLAN_VIEW),
+  asyncHandler(async (req, res) => {
+    const q = yearQuery.parse(req.query)
+    const buf = await buildYearPlanWorkbook(await buildYearPlan(q.year, q.factory), q.year)
+    res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
+    res.setHeader('Content-Disposition', 'attachment; filename="ke-hoach-kiem-tra-dau-' + q.year + (q.factory ? '-' + q.factory : '') + '.xlsx"')
+    res.send(buf)
   })
 )
 

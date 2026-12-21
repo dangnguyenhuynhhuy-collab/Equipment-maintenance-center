@@ -329,6 +329,22 @@ router.get(
   })
 )
 
+/** Removes the DEMO points with their readings and images / 删除演示测点. */
+router.delete(
+  '/thermal/demo',
+  requirePermission(PERMISSIONS.MAINTENANCE_EDIT),
+  asyncHandler(async (req, res) => {
+    const demo = await db.query('SELECT id FROM process_thermal_points WHERE is_demo = TRUE')
+    const ids = demo.map((d) => Number(d.id))
+    if (ids.length) {
+      await removeImages('entity_id IN (SELECT id FROM process_thermal_readings WHERE point_id = ANY($2::int[]))', [ids])
+      await db.query('DELETE FROM process_thermal_points WHERE id = ANY($1::int[])', [ids])
+      await audit(req, 'process_thermal_points', 0, 'DELETE', 'demo', String(ids.length), null)
+    }
+    res.json({ removed: ids.length })
+  })
+)
+
 router.get(
   '/thermal/import/reading-template',
   requirePermission(PERMISSIONS.MAINTENANCE_VIEW),

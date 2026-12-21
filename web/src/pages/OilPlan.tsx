@@ -5,6 +5,7 @@ import { useI18n } from '../i18n'
 import { PageHeader } from '../components/PageHeader'
 import { EmptyState } from '../components/EmptyState'
 import { useToast } from '../components/Toast'
+import { OilYearPlan } from '../components/OilYearPlan'
 
 type PlanItem = {
   id: number
@@ -40,6 +41,7 @@ export function OilPlan() {
   const [status, setStatus] = useState<string>('')
   const [component, setComponent] = useState<string>('')
   const [search, setSearch] = useState('')
+  const [tab, setTab] = useState<'year' | 'due'>('year')
 
   useEffect(() => {
     api<{ items: PlanItem[] }>('/oil-import/plan').then((r) => setItems(r.items)).catch((e) => {
@@ -66,9 +68,20 @@ export function OilPlan() {
     <div>
       <PageHeader
         title={L('Kế hoạch thay dầu', '换油计划')}
-        subtitle={L('Lần thay dầu gần nhất, chu kỳ và ngày đến hạn của từng hộp số, trạm thủy lực', '各减速机、液压站的上次换油、周期与到期日')}
+        subtitle={L('Lịch kiểm tra dầu từng tháng, lần thay dầu gần nhất, chu kỳ và ngày đến hạn của từng hộp số, trạm thủy lực', '月度油品检查计划，各减速机、液压站的上次换油、周期与到期日')}
         actions={<Link to="/oil-import" className="btn-ghost">{L('Nhập file kế hoạch', '导入计划文件')}</Link>}
       />
+
+      <div className="mb-4 flex gap-2">
+        {([['year', L('Kế hoạch kiểm tra theo năm', '年度检查计划')], ['due', L('Hạn thay dầu', '换油到期')]] as const).map(([k, label]) => (
+          <button key={k} type="button" onClick={() => setTab(k)}
+            className={'rounded-full border px-3 py-1 text-[12.5px] ' + (tab === k ? 'border-navy-700 bg-navy-700 text-white' : 'border-slate-200 bg-white text-slate-700 hover:border-navy-300')}>
+            {label}
+          </button>
+        ))}
+      </div>
+
+      {tab === 'year' ? <OilYearPlan /> : (<>
 
       <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
         {(Object.keys(STATUS) as Array<keyof typeof STATUS>).map((k) => (
@@ -128,6 +141,7 @@ export function OilPlan() {
           </div>
         )}
       </section>
+      </>)}
     </div>
   )
 }

@@ -94,6 +94,17 @@ export function ProcessThermal() {
       notify('error', e instanceof Error ? e.message : String(e))
     }
   }
+  const removeDemo = async () => {
+    if (!window.confirm(L('Xoá hẳn ' + (data?.demoPoints ?? 0) + ' điểm đo DEMO cùng số đo minh hoạ? Điểm đo thật không bị ảnh hưởng.', '永久删除 ' + (data?.demoPoints ?? 0) + ' 个演示测点及其示例记录？真实测点不受影响。'))) return
+    try {
+      const r = await api<{ removed: number }>('/maintenance/thermal/demo', { method: 'DELETE' })
+      notify('success', L('Đã xoá ' + r.removed + ' điểm DEMO', '已删除 ' + r.removed + ' 个演示测点'))
+      setSelected(null)
+      setReloadKey((k) => k + 1)
+    } catch (e) {
+      notify('error', e instanceof Error ? e.message : String(e))
+    }
+  }
   const deactivate = async (p: ThermalPointRow) => {
     if (!window.confirm(L('Ngừng theo dõi điểm ' + p.code + '? Lịch sử đo vẫn được giữ.', '停用测温点 ' + p.code + '？历史记录仍保留。'))) return
     try {
@@ -143,7 +154,8 @@ export function ProcessThermal() {
       )}
       {(data?.demoPoints ?? 0) > 0 && canEdit && (
         <p className="mb-3 rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-[12.5px] text-amber-900">
-          {L('Đang có ' + data!.demoPoints + ' điểm đo DEMO (LS-, ED-, TH-, LH-). Khi nhập điểm từ Excel, bạn tick "Xoá các điểm DEMO" để bỏ chúng.', '当前有 ' + data!.demoPoints + ' 个演示测点。从 Excel 导入测点时勾选“删除演示测点”即可清除。')}
+          {L('Đang có ' + data!.demoPoints + ' điểm đo DEMO (LS-, ED-, TH-, LH-) chỉ để minh hoạ.', '当前有 ' + data!.demoPoints + ' 个演示测点，仅供示意。')}
+          <button type="button" className="ml-2 font-semibold text-red-700 underline" onClick={() => void removeDemo()}>{L('Xoá các điểm DEMO', '删除演示测点')}</button>
         </p>
       )}
       <div className="mb-3 grid grid-cols-2 gap-3 md:grid-cols-4">

@@ -29,6 +29,8 @@ import maintenanceRoutes from './routes/maintenance.routes.js'
 import oilImportRoutes from './routes/oilImport.routes.js'
 import maintenanceReportRoutes from './routes/maintenanceReport.routes.js'
 import { seedMaintenance } from './db/seedMaintenance.js'
+import { ensureStandardSet } from './lib/oilStandards.js'
+import { demoRemoved, purgeDemoDataOnce } from './lib/demoPurge.js'
 
 async function bootstrap(): Promise<void> {
   const app = express()
@@ -93,7 +95,8 @@ async function bootstrap(): Promise<void> {
   } else {
     await ensureRoles()
   }
-  if (config.db.autoSeed && config.db.seedDemoData) {
+  // once the DEMO data has been removed it is never seeded again
+  if (config.db.autoSeed && config.db.seedDemoData && !(await demoRemoved())) {
     await runSeed()
     // maintenance DEMO rows are added separately so older databases get them too
     await seedMaintenance()
@@ -102,6 +105,10 @@ async function bootstrap(): Promise<void> {
   await ensureBootstrapAdmin()
   // accounts still using a published password must change it at next login
   await flagDefaultPasswords()
+  // DEMO data is removed once, at the first start of this version
+  await purgeDemoDataOnce()
+  // oil standards 46 / 220 / 320, written once per database
+  await ensureStandardSet()
   if (config.isProduction && !config.session.cookieSecure) {
     console.warn('[security] COOKIE_SECURE=false in production: enable it once the site is served over HTTPS')
   }

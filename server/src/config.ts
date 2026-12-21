@@ -54,7 +54,7 @@ export const config = {
     dataDir: path.resolve(serverRoot, process.env.PGDATA_DIR || './data/pgdata'),
     autoMigrate: bool(process.env.DB_AUTO_MIGRATE, true),
     autoSeed: bool(process.env.DB_AUTO_SEED, true),
-    seedDemoData: bool(process.env.SEED_DEMO_DATA, true)
+    seedDemoData: bool(process.env.SEED_DEMO_DATA, false)
   },
   uploadsDir: path.resolve(serverRoot, process.env.UPLOADS_DIR || './data/uploads'),
   session: {

@@ -39,6 +39,17 @@ Không có file sẵn thì bấm **Tải file mẫu Excel** trên trang này: sh
 vị trí, loại dầu, ngày châm, ngày kiểm tra, độ nhớt, TAN, nước, chớp cháy, kết luận) và sheet "Kế hoạch thay dầu"
 (mỗi dòng một bộ phận: ngày thay gần nhất, chu kỳ). Điền xong chọn file đó để nhập như file thường; dòng ví dụ mã VD-… được bỏ qua.
 
+### Tiêu chuẩn dầu 46 / 220 / 320 và kế hoạch kiểm tra năm
+
+- Lần chạy đầu của bản này tự tạo 3 loại dầu HYD-VG46, GEAR-VG220, GEAR-VG320 với tiêu chuẩn theo bảng 标准 của bộ phận:
+  độ nhớt 40 °C ±10% cấp VG, TAN ≤ 0,5 mgKOH/g, chớp cháy ≥ 200 °C, nước ≤ 0,05% (thủy lực) / ≤ 0,5% (bánh răng),
+  độ sạch NAS ≤ 9 cho dầu thủy lực (NAS 1638 đã ngừng cho thiết kế mới từ 2001, thay bằng SAE AS4059; NAS 9 ≈ ISO 4406 20/18/15,
+  mức khuyến nghị cho bơm bánh răng / cánh gạt áp thấp và trung bình). Mức cảnh báo / nguy hiểm là đề xuất, sửa ở Danh mục dầu.
+  Nút **Nạp tiêu chuẩn 46/220/320** ở Danh mục dầu ghi lại bộ tiêu chuẩn này.
+- Trang **Kế hoạch thay dầu** → **Kế hoạch kiểm tra theo năm**: lịch từng tháng (ngày đến hạn = lần thay dầu gần nhất + chu kỳ),
+  hàng thực tế lấy từ mẫu dầu đã nhập, lọc TBR / PCR, **Xuất Excel** theo mẫu 计划 / 实际. File kế hoạch không có dòng tiêu đề
+  (cột STT, 工序, 设备名称, 大部件, 中部件, 小部件, 加油时间, 换油周期) cũng đọc được.
+
 ### Nhập điểm đo nhiệt hàng loạt
 
 Trang **Ảnh nhiệt theo công đoạn** → **Nhập điểm từ Excel** → **Tải file mẫu**. Sheet "Điểm đo": mỗi dòng một điểm (mã, công đoạn, khu vực, loại, mã máy, tên, ngưỡng;
@@ -63,7 +74,7 @@ Khi nhập điểm từ Excel có thể tick **Xoá các điểm DEMO**.
 Các module sẵn có của khung (dầu bôi trơn, rung động, ảnh nhiệt hộp số / trạm thủy lực, tình trạng hộp số, bất thường, báo cáo) được giữ nguyên.
 
 
-**Dữ liệu DEMO:** 13 điểm ảnh nhiệt (ảnh minh họa do hệ thống vẽ, đánh dấu DEMO), 8 tuần số đo (`server/src/db/seedMaintenance.ts`). Tất cả dòng DEMO có `is_demo = TRUE`.
+**Dữ liệu DEMO:** từ bản này app không tạo dữ liệu DEMO nữa (`SEED_DEMO_DATA` mặc định `false`), và lần chạy đầu của bản này tự xoá dữ liệu DEMO cũ trong cơ sở dữ liệu (mọi dòng `is_demo = TRUE` cùng mẫu, kết quả, kế hoạch, bất thường gắn với máy hoặc dầu DEMO; tài khoản DEMO không phải quản trị bị khoá). Dữ liệu thật không bị đụng tới.
 
 **Quyền:** `maintenance.view` (mọi vai trò), `maintenance.edit` (Quản trị, Kỹ sư RCL); xuất Excel dùng `report.export`.
 

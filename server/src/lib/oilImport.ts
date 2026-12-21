@@ -216,6 +216,7 @@ const PLAN_RULES: Record<string, (t: string) => boolean> = {
   equipment: (t) => t.includes('设备名称'),
   part: (t) => t.includes('大部件'),
   mid: (t) => t.includes('中部件'),
+  small: (t) => t.includes('小部件'),
   fill: (t) => t.includes('加油时间'),
   cycle: (t) => t.includes('换油周期')
 }
@@ -263,6 +264,7 @@ export async function parseOilWorkbook(buffer: Buffer, opts: { fileName?: string
     plan: []
   }
   const seen = new Set<string>()
+  const planMid = new Map<string, string>()
 
   wb.eachSheet((ws) => {
     const sheet = clean(ws.name)
@@ -289,8 +291,13 @@ export async function parseOilWorkbook(buffer: Buffer, opts: { fileName?: string
         } else if (joined.includes('设备代码') && /NAS/i.test(joined)) {
           kind = 'SUPPLIER'
           col = findCols(texts, SUPPLIER_RULES)
+        } else if (texts[3] && texts[4] && /^\d+(?:\.\d+)?\s*(个月|年|tháng|năm)$/i.test(texts[8] ?? '')) {
+          // a plan sheet whose title rows were lost: same columns as the plan layout
+          // (STT, 工序, 设备名称, 大部件, 中部件, 小部件, 加油时间, 换油周期), read from this row on
+          kind = 'PLAN'
+          col = { process: 2, equipment: 3, part: 4, mid: 5, small: 6, fill: 7, cycle: 8 }
         }
-        return
+        if (kind !== 'PLAN' || col.process !== 2 || texts.join('|').includes('换油周期')) return
       }
       const at = (k: string) => (col[k] === undefined ? null : cells[col[k]!])
       const tx = (k: string) => clean(cellText(at(k)))
@@ -349,14 +356,18 @@ export async function parseOilWorkbook(buffer: Buffer, opts: { fileName?: string
       } else if (kind === 'PLAN') {
         const code = tx('equipment')
         const part = tx('part')
-        if (!code || !part || !/[A-Za-z]\d/.test(code)) return
-        const issues: string[] = []
         const proc = tx('process')
+        // a machine is a code (letter + digits) or, on a row that names its factory and process, a line name
+        if (!code || !part || (!/[A-Za-z]\d/.test(code) && !/TBR|PCR/i.test(proc))) return
+        // example rows of the blank template
+        if (/^VD-\d+$/i.test(code)) return
+        const issues: string[] = []
         if (proc) lastProcess = proc
         const equipmentCode = normCode(code)
         const pos = pointName(part)
         const midText = tx('mid')
-        const component = /液压|thủy lực/i.test(midText + part) ? 'HYDRAULIC' : /减速|hộp số|齿轮/i.test(midText + part) ? 'GEARBOX' : 'OTHER'
+        const kindText = midText + ' ' + tx('small') + ' ' + part
+        const component = /液压|thủy lực|油箱/i.test(kindText) ? 'HYDRAULIC' : /减速|hộp số|齿轮|hộp giảm tốc/i.test(kindText) ? 'GEARBOX' : 'OTHER'
         const fillRaw = at('fill')
         const dateIssues: string[] = []
         const date = readDate(fillRaw, null, dateIssues, 'Ngày thay dầu')
@@ -379,6 +390,7 @@ export async function parseOilWorkbook(buffer: Buffer, opts: { fileName?: string
         const key = hash(['PLAN', equipmentCode, pos.vi, pos.zh ?? ''].join('|'))
         if (seen.has(key)) issues.push('Trùng một dòng khác / 与另一行重复')
         seen.add(key)
+        planMid.set(rowNo + '|' + sheet, midText)
         out.plan.push({
           key, sheet, rowNo,
           factory: factoryOf(proc, lastProcess, opts.fileName ?? ''),
@@ -431,6 +443,25 @@ export async function parseOilWorkbook(buffer: Buffer, opts: { fileName?: string
     })
     out.sheets.push({ name: sheet, kind, rows: count })
   })
+  // one machine section (大部件) listed with several parts (中部件): the part joins the name
+  const groups = new Map<string, PlanRow[]>()
+  for (const p of out.plan) {
+    const k = p.equipmentCode + '|' + p.pointVi + '|' + (p.pointZh ?? '')
+    groups.set(k, [...(groups.get(k) ?? []), p])
+  }
+  for (const rows of groups.values()) {
+    if (rows.length < 2) continue
+    const mids = rows.map((p) => planMid.get(p.rowNo + '|' + p.sheet) ?? '')
+    if (new Set(mids).size < 2) continue
+    rows.forEach((p, i) => {
+      const m = pointName(mids[i])
+      if (!mids[i]) return
+      p.pointVi = (p.pointVi + ' - ' + m.vi).slice(0, 200)
+      p.pointZh = ((p.pointZh ?? '') + (m.zh ?? '')).slice(0, 200) || null
+      p.key = hash(['PLAN', p.equipmentCode, p.pointVi, p.pointZh ?? ''].join('|'))
+      p.issues = p.issues.filter((x) => !x.startsWith('Trùng'))
+    })
+  }
   return out
 }
 

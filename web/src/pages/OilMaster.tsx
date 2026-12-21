@@ -95,6 +95,20 @@ export function OilMaster() {
   const [deleteBusy, setDeleteBusy] = useState(false)
   const [importOpen, setImportOpen] = useState(false)
 
+  const applyStandardSet = async () => {
+    const msg = language === 'zh'
+      ? '按部门标准表重新写入 46、220、320 油品的检测标准？这三种油品已修改的限值将被覆盖。'
+      : 'Ghi lại tiêu chuẩn kiểm tra của dầu 46, 220, 320 theo bảng tiêu chuẩn của bộ phận? Các giới hạn đã sửa của 3 loại dầu này sẽ bị ghi đè.'
+    if (!window.confirm(msg)) return
+    try {
+      await api('/oil-import/standards/apply', { method: 'POST' })
+      notify('success', language === 'zh' ? '已写入 46/220/320 标准' : 'Đã nạp tiêu chuẩn dầu 46, 220, 320')
+      await load()
+    } catch (err) {
+      notify('error', err instanceof Error ? err.message : String(err))
+    }
+  }
+
   const load = useCallback(async () => {
     setLoading(true)
     try {
@@ -351,6 +365,11 @@ export function OilMaster() {
             <span className="rounded-full bg-navy-50 px-3 py-1.5 text-xs font-semibold text-navy-700">
               {t('common.total')}: {formatNumber(total)}
             </span>
+            {!DEMO_MODE && (
+              <button type="button" className="btn-ghost" onClick={() => void applyStandardSet()}>
+                {language === 'zh' ? '写入 46/220/320 标准' : 'Nạp tiêu chuẩn 46/220/320'}
+              </button>
+            )}
             {!DEMO_MODE && (
               <button type="button" className="btn-ghost" onClick={() => setImportOpen(true)}>
                 <IconUpload size={16} />
