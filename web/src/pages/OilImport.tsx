@@ -95,7 +95,7 @@ export function OilImport() {
       const results = e.preview.results.filter(usable)
       if (!results.length && !e.preview.plan.length) { next[i] = { ...e, done: L('Không có dòng mới', '无新数据') }; continue }
       try {
-        const r = await api<{ samples: number; results: number; plan: number; equipment: number; skipped: number }>('/oil-import/commit', {
+        const r = await api<{ samples: number; results: number; plan: number; equipment: number; skipped: number; plansCompleted?: number }>('/oil-import/commit', {
           method: 'POST',
           body: { fileName: e.preview.fileName, results, plan: e.preview.plan }
         })
@@ -106,6 +106,7 @@ export function OilImport() {
           done: (r.samples ? L(r.samples + ' mẫu, ' + r.results + ' kết quả', r.samples + ' 个油样，' + r.results + ' 项结果') : '') +
             (r.plan ? L(r.plan + ' điểm kế hoạch', r.plan + ' 个计划点') : '') +
             (r.equipment ? L(' · thêm ' + r.equipment + ' thiết bị', ' · 新增 ' + r.equipment + ' 台设备') : '') +
+            (r.plansCompleted ? L(' · hoàn thành ' + r.plansCompleted + ' kế hoạch kiểm nghiệm', ' · 完成 ' + r.plansCompleted + ' 条检测计划') : '') +
             (r.skipped ? L(' · bỏ qua ' + r.skipped + ' đã có', ' · 跳过 ' + r.skipped + ' 条') : '')
         }
       } catch (err) {

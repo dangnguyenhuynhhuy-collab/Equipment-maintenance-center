@@ -142,7 +142,7 @@ router.post(
       cache.set(k, v)
       return v
     }
-    const created = { equipment: 0, points: 0, oils: 0, samples: 0, results: 0, plan: 0, skipped: 0 }
+    const created = { equipment: 0, points: 0, oils: 0, samples: 0, results: 0, plan: 0, skipped: 0, plansCompleted: 0 }
 
     const factoryId = (code: 'TBR' | 'PCR') =>
       once('f:' + code, async () => {
@@ -211,6 +211,25 @@ router.post(
       )
       const sampleId = Number(s[0].id)
       created.samples++
+      // close the matching test plan: same sampling point, not yet linked, planned within 45 days before or after the test date
+      const plan = await db.query(
+        [
+          'SELECT tp.id FROM test_plans tp',
+          'WHERE tp.sampling_point_id = $1 AND tp.status <> $3',
+          '  AND NOT EXISTS (SELECT 1 FROM oil_samples x WHERE x.test_plan_id = tp.id)',
+          "  AND tp.sampling_date BETWEEN $2::date - INTERVAL '45 days' AND $2::date + INTERVAL '45 days'",
+          'ORDER BY abs(tp.sampling_date - $2::date) LIMIT 1'
+        ].join('\n'),
+        [pt, r.testDate, 'COMPLETED']
+      )
+      if (plan.length) {
+        await db.query('UPDATE oil_samples SET test_plan_id = $1 WHERE id = $2', [Number(plan[0].id), sampleId])
+        await db.query(
+          "UPDATE test_plans SET status = 'COMPLETED', actual_sampling_date = $2, updated_at = now() WHERE id = $1",
+          [Number(plan[0].id), r.testDate]
+        )
+        created.plansCompleted++
+      }
       for (const [code, value] of Object.entries(r.values)) {
         if (value === null || value === undefined) continue
         const st = await db.query('SELECT id, limit_min, limit_max FROM oil_standards WHERE oil_master_id = $1 AND parameter_code = $2 AND is_active = TRUE', [oid, code])
