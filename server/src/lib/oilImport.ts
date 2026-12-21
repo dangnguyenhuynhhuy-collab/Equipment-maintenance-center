@@ -89,7 +89,7 @@ export function processOf(text: string, code: string): Process {
   if (/密炼|luyện/i.test(text)) return 'MIX'
   if (/硫化|lưu hóa|lưu hoá/i.test(text)) return 'VULC'
   if (/成型|thành hình/i.test(text)) return 'BLD'
-  if (/压出|ép đùn|chuẩn bị/i.test(text)) return 'PREP'
+  if (/压出|挤出|ép đùn|chuẩn bị/i.test(text)) return 'PREP'
   const c = code.trim().toUpperCase()
   if (c.startsWith('A')) return 'MIX'
   if (c.startsWith('K')) return 'VULC'
@@ -465,7 +465,7 @@ export async function parseOilWorkbook(buffer: Buffer, opts: { fileName?: string
   return out
 }
 
-const AREAS = ['TBR Luyện su 密炼', 'TBR Ép đùn 压出', 'TBR Thành hình 成型', 'TBR Lưu hóa 硫化', 'PCR Luyện su 密炼', 'PCR Ép đùn 压出', 'PCR Thành hình 成型', 'PCR Lưu hóa 硫化']
+const AREAS = ['TBR Luyện su 密炼', 'TBR Ép đùn 挤出', 'TBR Thành hình 成型', 'TBR Lưu hóa 硫化', 'PCR Luyện su 密炼', 'PCR Ép đùn 挤出', 'PCR Thành hình 成型', 'PCR Lưu hóa 硫化']
 const OILS = ['Dầu thủy lực VG32 液压油', 'Dầu thủy lực VG46 液压油', 'Dầu thủy lực VG68 液压油', 'Dầu hộp số VG150 齿轮油', 'Dầu hộp số VG220 齿轮油', 'Dầu hộp số VG320 齿轮油', 'Dầu hộp số VG460 齿轮油', 'Dầu hộp số VG680 齿轮油']
 
 /**

@@ -185,7 +185,7 @@ export function VibrationImportDialog({ open, onClose, onImported }: { open: boo
                 <p className="mb-1.5 text-xs text-slate-500">
                   {L(
                     'Vị trí mới chưa gắn với điểm dầu. Máy mới được xếp tạm theo sheet (炼胶 → Luyện kín, còn lại → Ép đùn) và có thể sửa sau.',
-                    '新部位暂未关联油品点。新设备按工作表暂归车间（炼胶 → 密炼，其余 → 压出），之后可修改。'
+                    '新部位暂未关联油品点。新设备按工作表暂归车间（炼胶 → 密炼，其余 → 挤出），之后可修改。'
                   )}
                 </p>
                 <ul className="max-h-32 list-disc overflow-auto pl-5 text-[12.5px] text-slate-700">

@@ -274,7 +274,7 @@ const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 20 
 /** Department for a machine seen for the first time, from the sheet it is on. */
 const DEFAULT_DEPT: [RegExp, string][] = [
   [/炼胶|密炼/, 'TBR-MIX'],
-  [/压出|压延/, 'TBR-EXT']
+  [/压出|挤出|压延/, 'TBR-EXT']
 ]
 
 type Plan = Awaited<ReturnType<typeof planImport>>

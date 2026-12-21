@@ -36,7 +36,7 @@ export type PointRow = {
 export type ReadingRow = { rowNo: number; code: string; date: string; tempMax: number; tempAmbient: number | null; note: string | null }
 export type PointImport = { points: PointRow[]; readings: ReadingRow[]; issues: string[] }
 
-const PROCESS_LABEL: Record<Process, string> = { MIXING: 'Luyện su 密炼', EXTRUSION: 'Ép đùn 压出', BUILDING: 'Thành hình 成型', CURING: 'Lưu hóa 硫化' }
+const PROCESS_LABEL: Record<Process, string> = { MIXING: 'Luyện su 密炼', EXTRUSION: 'Ép đùn 挤出', BUILDING: 'Thành hình 成型', CURING: 'Lưu hóa 硫化' }
 const COMPONENT_LABEL: Record<Component, string> = {
   ELECTRICAL: 'Đấu nối điện 电气接点', MOTOR: 'Thân động cơ 电机本体', GEARBOX: 'Hộp giảm tốc 减速机',
   BEARING: 'Ổ trục 轴承', HYDRAULIC: 'Thủy lực 液压', OTHER: 'Khác 其他'
@@ -237,7 +237,7 @@ export async function buildThermalPointTemplate(): Promise<Buffer> {
   guide.getColumn(1).width = 110
   for (const line of [
     'Sheet "Điểm đo": mỗi dòng một điểm đo. Mã điểm đã có trong app sẽ được cập nhật tên, công đoạn, loại và ngưỡng.',
-    'Công đoạn: Luyện su, Ép đùn, Thành hình, Lưu hóa (hoặc 密炼, 压出, 成型, 硫化).',
+    'Công đoạn: Luyện su, Ép đùn, Thành hình, Lưu hóa (hoặc 密炼, 挤出, 成型, 硫化).',
     'Loại điểm: Đấu nối điện, Thân động cơ, Hộp giảm tốc, Ổ trục, Thủy lực, Khác. Bỏ trống ngưỡng thì app lấy ngưỡng mặc định theo loại.',
     'Khu vực: nhóm điểm đo khi nhập kết quả hằng tuần (vd một khoa hay một xưởng).',
     'Mã thiết bị: không bắt buộc; nếu trùng mã thiết bị trong Danh mục thiết bị thì app tự liên kết.',

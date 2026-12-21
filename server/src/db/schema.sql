@@ -637,3 +637,6 @@ CREATE TABLE IF NOT EXISTS thermal_plan_items (
 -- fixed points per area: the section (khoa / 科室) and the machine code as written, even when the machine is not in the equipment list
 ALTER TABLE process_thermal_points ADD COLUMN IF NOT EXISTS area TEXT;
 ALTER TABLE process_thermal_points ADD COLUMN IF NOT EXISTS machine_code TEXT;
+
+-- extrusion is written 挤出 (not 压出) in department names
+UPDATE departments SET name_zh = replace(name_zh, '压出', '挤出') WHERE name_zh LIKE '%压出%';

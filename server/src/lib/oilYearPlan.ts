@@ -155,7 +155,7 @@ export async function buildYearPlan(year: number, factory?: string): Promise<Yea
   })
 }
 
-const PROCESS_ZH: Record<string, string> = { MIX: '密炼', PREP: '压出', BLD: '成型', VULC: '硫化' }
+const PROCESS_ZH: Record<string, string> = { MIX: '密炼', PREP: '挤出', BLD: '成型', VULC: '硫化' }
 
 /** Workbook in the layout of the plan files: two rows per point (计划 / 实际), one column per month. */
 export async function buildYearPlanWorkbook(rows: YearPlanRow[], year: number): Promise<Buffer> {
