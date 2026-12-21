@@ -12,6 +12,12 @@ Hệ thống quản lý bảo trì thiết bị cho nhà máy sản xuất lốp
 2. Bấm đúp `chay-app.bat` mỗi khi dùng: app mở ở http://localhost:5173, không cần mạng.
 
 
+### Sao lưu lên OneDrive
+
+Tắt app rồi bấm đúp **sao-luu.bat**: toàn bộ thư mục `server\data` (cơ sở dữ liệu và ảnh) được chép vào OneDrive, thư mục
+`EMC-sao-luu\<ngày giờ>`. Không đặt chính thư mục app hay `server\data` bên trong OneDrive khi app đang chạy, vì đồng bộ có thể làm hỏng cơ sở dữ liệu.
+Khôi phục: tắt app, chép thư mục `data` trong bản sao đè vào `server\data`.
+
 ### Nhập file kiểm dầu và kế hoạch thay dầu
 
 Trang **Nhập file kiểm dầu**: chọn một hoặc nhiều file .xlsx cùng lúc. App nhận ba kiểu file theo tiêu đề cột:
