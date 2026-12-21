@@ -6,6 +6,7 @@ import { useI18n } from '../i18n'
 import { PageHeader } from '../components/PageHeader'
 import { EmptyState } from '../components/EmptyState'
 import { VibrationImportDialog } from '../components/VibrationImportDialog'
+import { BulkDeleteDialog } from '../components/BulkDeleteDialog'
 import { IconUpload } from '../components/Icons'
 import { useAuth } from '../lib/auth'
 
@@ -99,6 +100,7 @@ export function Vibration() {
   const L = (vi: string, zh: string) => (language === 'zh' ? zh : vi)
   const { can } = useAuth()
   const [importOpen, setImportOpen] = useState(false)
+  const [clearOpen, setClearOpen] = useState(false)
   const [reloadKey, setReloadKey] = useState(0)
 
   const [meta, setMeta] = useState<MetaResponse | null>(null)
@@ -187,12 +189,26 @@ export function Vibration() {
         )}
         actions={
           can('vibration.import') ? (
-            <button type="button" className="btn-primary" onClick={() => setImportOpen(true)}>
-              <IconUpload size={16} />
-              {L('Tải file đo rung', '上传振动文件')}
-            </button>
+            <>
+              <button type="button" className="btn-primary" onClick={() => setImportOpen(true)}>
+                <IconUpload size={16} />
+                {L('Tải file đo rung', '上传振动文件')}
+              </button>
+              <button type="button" className="btn-ghost border-red-200 text-red-600 hover:bg-red-50" onClick={() => setClearOpen(true)}>
+                {L('Xoá dữ liệu rung', '删除振动数据')}
+              </button>
+            </>
           ) : undefined
         }
+      />
+      <BulkDeleteDialog
+        open={clearOpen}
+        kind="vibration"
+        title={L('Xoá dữ liệu đo rung', '删除振动数据')}
+        what={{ vi: 'kết quả đo rung', zh: '振动测量结果' }}
+        factories={meta?.filters.factories ?? []}
+        onClose={() => setClearOpen(false)}
+        onDone={() => { setClearOpen(false); setReloadKey((k) => k + 1) }}
       />
       <VibrationImportDialog
         open={importOpen}

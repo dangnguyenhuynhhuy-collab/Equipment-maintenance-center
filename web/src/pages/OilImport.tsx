@@ -1,8 +1,11 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { api, apiUpload, downloadFile } from '../lib/api'
 import { useI18n } from '../i18n'
 import { PageHeader } from '../components/PageHeader'
+import { BulkDeleteDialog } from '../components/BulkDeleteDialog'
+import { useAuth } from '../lib/auth'
+import type { MetaResponse } from '../lib/types'
 import { useToast } from '../components/Toast'
 import { DEMO_MODE } from '../lib/demo'
 import { todayLocal } from '../lib/maintenance'
@@ -56,6 +59,12 @@ export function OilImport() {
   const [supplierDate, setSupplierDate] = useState(todayLocal())
   const [busy, setBusy] = useState(false)
   const [open, setOpen] = useState<string | null>(null)
+  const { can } = useAuth()
+  const [clearOpen, setClearOpen] = useState(false)
+  const [factories, setFactories] = useState<MetaResponse['filters']['factories']>([])
+  useEffect(() => {
+    api<MetaResponse>('/meta').then((m) => setFactories(m.filters.factories)).catch(() => setFactories([]))
+  }, [])
 
   const readAll = async (files: File[]) => {
     setBusy(true)
@@ -117,10 +126,26 @@ export function OilImport() {
         title={L('Nhập file kiểm dầu', '导入油品检测文件')}
         subtitle={L('Kết quả kiểm dầu hằng tháng, kết quả nhà cung ứng và kế hoạch thay dầu theo chu kỳ, đúng mẫu file Excel của bộ phận hoặc file mẫu của app', '月度油品检测结果、供应商检测结果及周期换油计划，按部门原有 Excel 格式或系统模板导入')}
         actions={DEMO_MODE ? undefined : (
-          <button type="button" className="btn-ghost" onClick={() => void downloadFile('/oil-import/template', 'mau-nhap-kiem-dau.xlsx').catch((e) => notify('error', e instanceof Error ? e.message : String(e)))}>
-            {L('Tải file mẫu Excel', '下载 Excel 模板')}
-          </button>
+          <>
+            <button type="button" className="btn-ghost" onClick={() => void downloadFile('/oil-import/template', 'mau-nhap-kiem-dau.xlsx').catch((e) => notify('error', e instanceof Error ? e.message : String(e)))}>
+              {L('Tải file mẫu Excel', '下载 Excel 模板')}
+            </button>
+            {can('sample.delete') && (
+              <button type="button" className="btn-ghost border-red-200 text-red-600 hover:bg-red-50" onClick={() => setClearOpen(true)}>
+                {L('Xoá kết quả kiểm dầu', '删除油品检测结果')}
+              </button>
+            )}
+          </>
         )}
+      />
+      <BulkDeleteDialog
+        open={clearOpen}
+        kind="oil-results"
+        title={L('Xoá kết quả kiểm dầu', '删除油品检测结果')}
+        what={{ vi: 'mẫu dầu', zh: '油样' }}
+        factories={factories}
+        onClose={() => setClearOpen(false)}
+        onDone={() => setClearOpen(false)}
       />
       {DEMO_MODE ? (
         <p className="card p-6 text-sm text-slate-500">{L('Bản xem trước chỉ đọc, không nhập được file.', '预览模式为只读，无法导入。')}</p>

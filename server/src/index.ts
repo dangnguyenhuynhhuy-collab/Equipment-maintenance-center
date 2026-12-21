@@ -26,6 +26,7 @@ import trendRoutes from './routes/trend.routes.js'
 import vibrationRoutes from './routes/vibration.routes.js'
 import conditionRoutes from './routes/condition.routes.js'
 import maintenanceRoutes from './routes/maintenance.routes.js'
+import bulkDeleteRoutes from './routes/bulkDelete.routes.js'
 import oilImportRoutes from './routes/oilImport.routes.js'
 import maintenanceReportRoutes from './routes/maintenanceReport.routes.js'
 import { seedMaintenance } from './db/seedMaintenance.js'
@@ -73,6 +74,7 @@ async function bootstrap(): Promise<void> {
   app.use('/api/oil-import', requireAuth, requireCsrf, oilImportRoutes)
   app.use('/api/maintenance/report', requireAuth, requireCsrf, maintenanceReportRoutes)
   app.use('/api/maintenance', requireAuth, requireCsrf, maintenanceRoutes)
+  app.use('/api/bulk-delete', requireAuth, requireCsrf, bulkDeleteRoutes)
 
   app.use('/api', notFound)
 

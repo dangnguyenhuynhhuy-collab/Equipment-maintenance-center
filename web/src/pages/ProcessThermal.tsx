@@ -7,6 +7,7 @@ import { EmptyState } from '../components/EmptyState'
 import { Modal } from '../components/Modal'
 import { useToast } from '../components/Toast'
 import { ThermalBatchEntry } from '../components/ThermalBatchEntry'
+import { BulkDeleteDialog } from '../components/BulkDeleteDialog'
 import { useAuth } from '../lib/auth'
 import { DEMO_MODE } from '../lib/demo'
 import {
@@ -38,6 +39,7 @@ export function ProcessThermal() {
   const [search, setSearch] = useState('')
   const [selected, setSelected] = useState<number | null>(null)
   const [readings, setReadings] = useState<ThermalReadingRow[] | null>(null)
+  const [clearKind, setClearKind] = useState<'thermal-readings' | 'thermal-points' | null>(null)
   const [entryFor, setEntryFor] = useState<ThermalPointRow | null>(null)
   const [pointForm, setPointForm] = useState<ThermalPointRow | 'new' | null>(null)
   const [importOpen, setImportOpen] = useState(false)
@@ -137,6 +139,8 @@ export function ProcessThermal() {
             <button type="button" className="btn-ghost" onClick={() => setResultOpen(true)}>{L('Nhập kết quả từ Excel', '从 Excel 导入测温结果')}</button>
             <button type="button" className="btn-ghost" onClick={() => setImportOpen(true)}>{L('Nhập điểm từ Excel', '从 Excel 导入测点')}</button>
             <button type="button" className="btn-ghost" onClick={() => setPointForm('new')}>+ {L('Thêm điểm đo', '新增测温点')}</button>
+            <button type="button" className="btn-ghost border-red-200 text-red-600 hover:bg-red-50" onClick={() => setClearKind('thermal-readings')}>{L('Xoá kết quả đo', '删除测温结果')}</button>
+            <button type="button" className="btn-ghost border-red-200 text-red-600 hover:bg-red-50" onClick={() => setClearKind('thermal-points')}>{L('Xoá điểm đo', '删除测温点')}</button>
           </>
         ) : undefined}
       />
@@ -327,6 +331,16 @@ export function ProcessThermal() {
 
       <EntryDialog point={entryFor} onClose={() => setEntryFor(null)} onSaved={() => setReloadKey((k) => k + 1)} />
       <PointDialog target={pointForm} onClose={() => setPointForm(null)} onSaved={() => setReloadKey((k) => k + 1)} />
+      <BulkDeleteDialog
+        open={clearKind !== null}
+        kind={clearKind ?? 'thermal-readings'}
+        title={clearKind === 'thermal-points' ? L('Xoá điểm đo nhiệt', '删除测温点') : L('Xoá kết quả đo nhiệt', '删除测温结果')}
+        what={clearKind === 'thermal-points' ? { vi: 'điểm đo (kèm kết quả đo)', zh: '测温点（含测温结果）' } : { vi: 'kết quả đo', zh: '测温结果' }}
+        dates={clearKind !== 'thermal-points'}
+        areas={(data?.areas ?? []).map((a) => a.area)}
+        onClose={() => setClearKind(null)}
+        onDone={() => { setClearKind(null); setReloadKey((k) => k + 1) }}
+      />
       {batchOpen && <ThermalBatchEntry areas={data?.areas ?? []} initialArea={area} onClose={() => setBatchOpen(false)} onSaved={() => setReloadKey((k) => k + 1)} />}
       {importOpen && <PointImportDialog onClose={() => setImportOpen(false)} onDone={() => { setImportOpen(false); setReloadKey((k) => k + 1) }} />}
       {resultOpen && <PointImportDialog mode="results" areas={data?.areas ?? []} initialArea={area} onClose={() => setResultOpen(false)} onDone={() => { setResultOpen(false); setReloadKey((k) => k + 1) }} />}

@@ -45,6 +45,87 @@ const COPY_FIELDS: FieldDef[] = [
 const PLAN_STATUS_OPTIONS = ['PLANNED', 'SAMPLING', 'SUBMITTED', 'TESTING', 'COMPLETED']
 const PERIOD_OPTIONS = ['WEEKLY', 'MONTHLY', 'QUARTERLY', 'YEARLY']
 
+/** Clears a range of plans (those without oil samples) so a new plan file can be imported. */
+function BulkDeletePlans({ open, factories, onClose, onDone }: {
+  open: boolean
+  factories: Array<{ id: number; code: string; nameVi: string; nameZh: string }>
+  onClose: () => void
+  onDone: () => void
+}) {
+  const { language } = useI18n()
+  const L = (vi: string, zh: string) => (language === 'zh' ? zh : vi)
+  const { notify } = useToast()
+  const [from, setFrom] = useState('')
+  const [to, setTo] = useState('')
+  const [factoryId, setFactoryId] = useState('')
+  const [count, setCount] = useState<{ deletable: number; kept: number } | null>(null)
+  const [busy, setBusy] = useState(false)
+  useEffect(() => {
+    if (!open) return
+    setCount(null)
+    const body = { from, to, factoryId: factoryId || null, dryRun: true }
+    api<{ deletable: number; kept: number }>('/test-plans/bulk-delete', { method: 'POST', body })
+      .then(setCount)
+      .catch(() => setCount(null))
+  }, [open, from, to, factoryId])
+  const run = async () => {
+    setBusy(true)
+    try {
+      const r = await api<{ deleted: number; kept: number }>('/test-plans/bulk-delete', { method: 'POST', body: { from, to, factoryId: factoryId || null } })
+      notify('success', L('Đã xoá ' + r.deleted + ' kế hoạch', '已删除 ' + r.deleted + ' 条计划') + (r.kept ? L(', giữ lại ' + r.kept + ' kế hoạch đã có mẫu', '，保留 ' + r.kept + ' 条已有油样的计划') : ''))
+      onDone()
+    } catch (e) {
+      notify('error', e instanceof Error ? e.message : String(e))
+    } finally {
+      setBusy(false)
+    }
+  }
+  return (
+    <Modal
+      open={open}
+      title={L('Xoá kế hoạch hàng loạt', '批量删除计划')}
+      subtitle={L('Xoá kế hoạch cũ để nhập lại file kế hoạch mới', '删除旧计划后重新导入新计划')}
+      size="sm"
+      onClose={onClose}
+      footer={
+        <>
+          <button type="button" className="btn-ghost" onClick={onClose}>{L('Huỷ', '取消')}</button>
+          <button type="button" className="btn bg-red-600 text-white hover:bg-red-700" disabled={busy || !count || count.deletable === 0} onClick={() => void run()}>
+            {busy ? L('Đang xoá…', '删除中…') : L('Xoá ' + (count?.deletable ?? 0) + ' kế hoạch', '删除 ' + (count?.deletable ?? 0) + ' 条计划')}
+          </button>
+        </>
+      }
+    >
+      <div className="grid grid-cols-2 gap-3">
+        <div>
+          <label className="label-base" htmlFor="bulk-from">{L('Ngày lấy mẫu từ', '取样日期自')}</label>
+          <input id="bulk-from" type="date" className="input-base" value={from} onChange={(e) => setFrom(e.target.value)} />
+        </div>
+        <div>
+          <label className="label-base" htmlFor="bulk-to">{L('Đến ngày', '至')}</label>
+          <input id="bulk-to" type="date" className="input-base" value={to} onChange={(e) => setTo(e.target.value)} />
+        </div>
+        <div className="col-span-2">
+          <label className="label-base" htmlFor="bulk-factory">{L('Nhà máy', '工厂')}</label>
+          <select id="bulk-factory" className="input-base" value={factoryId} onChange={(e) => setFactoryId(e.target.value)}>
+            <option value="">{L('Tất cả', '全部')}</option>
+            {factories.map((f) => (
+              <option key={f.id} value={String(f.id)}>{language === 'zh' ? f.nameZh : f.nameVi}</option>
+            ))}
+          </select>
+        </div>
+      </div>
+      <p className="mt-3 rounded-lg bg-slate-50 px-3 py-2 text-xs leading-relaxed text-slate-600">
+        {count === null
+          ? L('Đang đếm…', '统计中…')
+          : L('Sẽ xoá ' + count.deletable + ' kế hoạch.', '将删除 ' + count.deletable + ' 条计划。') +
+            (count.kept ? L(' Giữ lại ' + count.kept + ' kế hoạch đã có mẫu dầu.', ' 保留 ' + count.kept + ' 条已有油样的计划。') : '') +
+            L(' Để trống ngày là xoá mọi ngày. Không hoàn tác được.', ' 日期留空表示全部日期。删除后无法恢复。')}
+      </p>
+    </Modal>
+  )
+}
+
 export function TestPlan() {
   const { t, language } = useI18n()
   const { can } = useAuth()
@@ -76,6 +157,7 @@ export function TestPlan() {
   const [deleteTarget, setDeleteTarget] = useState<TestPlanItem | null>(null)
   const [deleteBusy, setDeleteBusy] = useState(false)
   const [importOpen, setImportOpen] = useState(false)
+  const [bulkOpen, setBulkOpen] = useState(false)
 
   const load = useCallback(async () => {
     setLoading(true)
@@ -400,6 +482,11 @@ export function TestPlan() {
                 {t('action.import')}
               </button>
             )}
+            {!DEMO_MODE && can('plan.delete') && (
+              <button type="button" className="btn-ghost border-red-200 text-red-600 hover:bg-red-50" onClick={() => setBulkOpen(true)}>
+                {language === 'zh' ? '批量删除' : 'Xoá kế hoạch'}
+              </button>
+            )}
             <button type="button" className="btn-ghost" onClick={() => void exportFile('xlsx')}>
               <IconDownload size={16} />
               {t('action.export')}
@@ -683,6 +770,16 @@ export function TestPlan() {
         busy={deleteBusy}
         onCancel={() => setDeleteTarget(null)}
         onConfirm={confirmDelete}
+      />
+
+      <BulkDeletePlans
+        open={bulkOpen}
+        factories={meta?.filters.factories ?? []}
+        onClose={() => setBulkOpen(false)}
+        onDone={() => {
+          setBulkOpen(false)
+          void load()
+        }}
       />
 
       <ImportDialog

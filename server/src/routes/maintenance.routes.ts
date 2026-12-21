@@ -82,7 +82,7 @@ function sniffImage(file: string) {
   }
 }
 
-async function removeImages(where: string, params: unknown[]): Promise<void> {
+export async function removeImages(where: string, params: unknown[]): Promise<void> {
   const images = await db.query('SELECT id, file_path FROM attachments WHERE entity_type = $1 AND ' + where, [IMAGE_ENTITY, ...params])
   for (const img of images) {
     const file = String(img.file_path)

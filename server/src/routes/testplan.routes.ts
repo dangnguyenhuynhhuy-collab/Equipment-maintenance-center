@@ -315,6 +315,50 @@ router.post(
   })
 )
 
+/**
+ * Bulk delete, so a changed plan can be cleared and imported again.
+ * Plans that already have oil samples are kept. dryRun only counts.
+ */
+const bulkDeleteBody = z.object({
+  from: z.preprocess((v) => (v === '' ? undefined : v), z.string().trim().regex(/^\d{4}-\d{2}-\d{2}$/).optional()),
+  to: z.preprocess((v) => (v === '' ? undefined : v), z.string().trim().regex(/^\d{4}-\d{2}-\d{2}$/).optional()),
+  factoryId: z.preprocess((v) => (v === '' || v === null ? undefined : v), z.coerce.number().int().positive().optional()),
+  dryRun: z.boolean().default(false)
+})
+
+router.post(
+  '/bulk-delete',
+  requirePermission(PERMISSIONS.PLAN_DELETE),
+  asyncHandler(async (req, res) => {
+    const body = bulkDeleteBody.parse(req.body ?? {})
+    const params: unknown[] = []
+    const where: string[] = []
+    if (body.from) { params.push(body.from); where.push('tp.sampling_date >= $' + params.length + '::date') }
+    if (body.to) { params.push(body.to); where.push('tp.sampling_date <= $' + params.length + '::date') }
+    if (body.factoryId) { params.push(body.factoryId); where.push('tp.factory_id = $' + params.length) }
+    const whereSql = where.length ? ' AND ' + where.join(' AND ') : ''
+    const hasSamples = 'EXISTS (SELECT 1 FROM oil_samples s WHERE s.test_plan_id = tp.id)'
+    const counts = await db.query(
+      'SELECT COUNT(*) FILTER (WHERE NOT ' + hasSamples + ')::int AS deletable, COUNT(*) FILTER (WHERE ' + hasSamples + ')::int AS kept FROM test_plans tp WHERE TRUE' + whereSql,
+      params
+    )
+    const deletable = Number(counts[0].deletable)
+    const kept = Number(counts[0].kept)
+    if (body.dryRun) {
+      res.json({ deletable, kept })
+      return
+    }
+    await db.query('DELETE FROM test_plans tp WHERE NOT ' + hasSamples + whereSql, params)
+    const who = actor(req)
+    await writeAudit({
+      entityType: 'test_plan', entityId: null, action: 'BULK_DELETE',
+      newValue: 'deleted=' + deletable + ', kept=' + kept + ', from=' + (body.from ?? '-') + ', to=' + (body.to ?? '-') + ', factory=' + (body.factoryId ?? 'all'),
+      userId: who.userId, userName: who.userName, ipAddress: clientIp(req)
+    })
+    res.json({ deleted: deletable, kept })
+  })
+)
+
 router.delete(
   '/:id',
   requirePermission(PERMISSIONS.PLAN_DELETE),

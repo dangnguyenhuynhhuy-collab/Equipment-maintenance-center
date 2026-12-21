@@ -3,6 +3,10 @@ import { Link } from 'react-router-dom'
 import { api } from '../lib/api'
 import { useI18n } from '../i18n'
 import { PageHeader } from '../components/PageHeader'
+import { BulkDeleteDialog } from '../components/BulkDeleteDialog'
+import { useAuth } from '../lib/auth'
+import { DEMO_MODE } from '../lib/demo'
+import type { MetaResponse } from '../lib/types'
 import { EmptyState } from '../components/EmptyState'
 import { useToast } from '../components/Toast'
 import { OilYearPlan } from '../components/OilYearPlan'
@@ -42,13 +46,20 @@ export function OilPlan() {
   const [component, setComponent] = useState<string>('')
   const [search, setSearch] = useState('')
   const [tab, setTab] = useState<'year' | 'due'>('year')
+  const { can } = useAuth()
+  const [clearOpen, setClearOpen] = useState(false)
+  const [reload, setReload] = useState(0)
+  const [factories, setFactories] = useState<MetaResponse['filters']['factories']>([])
+  useEffect(() => {
+    api<MetaResponse>('/meta').then((m) => setFactories(m.filters.factories)).catch(() => setFactories([]))
+  }, [])
 
   useEffect(() => {
     api<{ items: PlanItem[] }>('/oil-import/plan').then((r) => setItems(r.items)).catch((e) => {
       notify('error', e instanceof Error ? e.message : String(e))
       setItems([])
     })
-  }, [notify])
+  }, [notify, reload])
 
   const counts = useMemo(() => {
     const c = { OVERDUE: 0, SOON: 0, OK: 0, UNKNOWN: 0 }
@@ -69,7 +80,26 @@ export function OilPlan() {
       <PageHeader
         title={L('Kế hoạch thay dầu', '换油计划')}
         subtitle={L('Lịch kiểm tra dầu từng tháng, lần thay dầu gần nhất, chu kỳ và ngày đến hạn của từng hộp số, trạm thủy lực', '月度油品检查计划，各减速机、液压站的上次换油、周期与到期日')}
-        actions={<Link to="/oil-import" className="btn-ghost">{L('Nhập file kế hoạch', '导入计划文件')}</Link>}
+        actions={
+          <>
+            <Link to="/oil-import" className="btn-ghost">{L('Nhập file kế hoạch', '导入计划文件')}</Link>
+            {!DEMO_MODE && can('oil_master.edit') && (
+              <button type="button" className="btn-ghost border-red-200 text-red-600 hover:bg-red-50" onClick={() => setClearOpen(true)}>
+                {L('Xoá kế hoạch thay dầu', '删除换油计划')}
+              </button>
+            )}
+          </>
+        }
+      />
+      <BulkDeleteDialog
+        open={clearOpen}
+        kind="oil-plan"
+        title={L('Xoá kế hoạch thay dầu', '删除换油计划')}
+        what={{ vi: 'bộ vị có kế hoạch', zh: '个部位的计划' }}
+        dates={false}
+        factories={factories}
+        onClose={() => setClearOpen(false)}
+        onDone={() => { setClearOpen(false); setReload((k) => k + 1) }}
       />
 
       <div className="mb-4 flex gap-2">
