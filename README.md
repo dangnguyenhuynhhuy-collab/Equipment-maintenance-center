@@ -15,6 +15,8 @@ Hệ thống quản lý bảo trì thiết bị cho nhà máy sản xuất lốp
 
 - Bấm đúp **tu-chay-khi-mo-may.bat** một lần: app tự chạy mỗi lần đăng nhập Windows, trong cửa sổ thu nhỏ dưới thanh tác vụ
   (file chạy là `chay-ngam.bat`). Nếu chuyển thư mục app sang chỗ khác thì bấm lại file này.
+- Muốn chạy ẩn hoàn toàn (không có cửa sổ) thì bấm **tu-chay-an-khi-mo-may.bat** thay cho file trên: app chạy ẩn ngay
+  và mỗi lần mở máy (qua `chay-an.vbs`), thông báo của app ghi vào `app-log.txt`. Chỉ dùng một trong hai file.
 - **dung-app.bat**: dừng app đang chạy (cần dừng trước khi sao lưu).
 - **tat-tu-chay.bat**: bỏ chế độ tự chạy.
 

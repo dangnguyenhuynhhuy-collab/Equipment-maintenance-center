@@ -10,3 +10,4 @@ web/dist/
 
 # company logo (added locally, not published)
 web/public/company-logo.png
+app-log.txt
