@@ -319,6 +319,11 @@ function isValidDate(raw: string): boolean {
   return !Number.isNaN(parsed.getTime())
 }
 
+/** Lookup key for a display name: case, spaces and dashes are ignored. */
+function nameKey(value: string): string {
+  return value.toLowerCase().replace(/[\s\-_·–—]+/g, '')
+}
+
 async function loadRefMaps(): Promise<Record<string, Map<string, number>>> {
   const tables = ['departments', 'factories', 'production_lines', 'oil_master', 'equipment', 'sampling_points']
   const maps: Record<string, Map<string, number>> = {}
@@ -326,12 +331,15 @@ async function loadRefMaps(): Promise<Record<string, Map<string, number>>> {
     const rows = await db.query('SELECT id, code FROM ' + table)
     maps[table] = new Map(rows.map((row) => [String(row.code).toLowerCase(), Number(row.id)]))
   }
-  // a factory can also be written by its display name, e.g. the plant's full name
-  const factoryNames = await db.query('SELECT id, name_vi, name_zh FROM factories')
-  for (const row of factoryNames) {
-    for (const name of [row.name_vi, row.name_zh]) {
-      const key = String(name ?? '').trim().toLowerCase()
-      if (key && !maps.factories.has(key)) maps.factories.set(key, Number(row.id))
+  // a factory or workshop can also be written by its display name, e.g. "TBR - 密炼";
+  // names are compared without spaces or dashes
+  for (const table of ['factories', 'departments']) {
+    const named = await db.query('SELECT id, name_vi, name_zh FROM ' + table)
+    for (const row of named) {
+      for (const name of [row.name_vi, row.name_zh]) {
+        const key = nameKey(String(name ?? ''))
+        if (key && !maps[table].has(key)) maps[table].set(key, Number(row.id))
+      }
     }
   }
   const samples = await db.query('SELECT id, sample_code FROM oil_samples')
@@ -456,7 +464,7 @@ router.post(
         }
         if (field.type === 'ref') {
           const map = refMaps[field.refTable ?? '']
-          const id = map?.get(raw.toLowerCase())
+          const id = map?.get(raw.toLowerCase()) ?? map?.get(nameKey(raw))
           if (!id && field.softRef) {
             // e.g. an account name from another system: keep the row, leave the person blank
             payload[field.key] = null
