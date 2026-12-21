@@ -627,8 +627,13 @@ function PointImportDialog({ mode = 'points', areas = [], initialArea = '', onCl
               <label className="label-base" htmlFor="rt-date">{L('Ngày đo', '测量日期')}</label>
               <input id="rt-date" type="date" className="input-base" value={tplDate} max={todayLocal()} onChange={(e) => setTplDate(e.target.value)} />
             </div>
-            <button type="button" className="btn-ghost" onClick={downloadResultTemplate}>{L('Tải file mẫu', '下载模板')}</button>
+            <button type="button" className="btn-ghost" disabled={!areas.length} onClick={downloadResultTemplate}>{L('Tải file mẫu', '下载模板')}</button>
           </div>
+          {!areas.length && (
+            <p className="mt-2 rounded border border-amber-200 bg-amber-50 px-2 py-1 text-amber-900">
+              {L('Chưa có điểm đo nào nên chưa có file mẫu kết quả. Hãy nhập điểm đo trước (nút Nhập điểm từ Excel), file mẫu sẽ liệt kê sẵn các điểm đó.', '尚无测温点，暂无结果模板。请先通过“从 Excel 导入测点”导入测点，模板将列出这些测点。')}
+            </p>
+          )}
         </div>
       ) : (
       <div className="mb-3 flex flex-wrap items-center gap-2 rounded-md border border-slate-200 bg-slate-50 p-3 text-[12.5px] text-slate-600">
