@@ -27,6 +27,8 @@ type ImportField = {
   required?: boolean
   refTable?: string
   refLabel?: string
+  /** Unknown reference values are left blank instead of failing the row. */
+  softRef?: boolean
 }
 
 type PreparedRow = { columns: Record<string, unknown> } | { error: string }
@@ -98,7 +100,7 @@ const TEST_PLAN_FIELDS: ImportField[] = [
   { header: 'Equipment Code', key: 'equipment_code', column: 'equipment_id', type: 'ref', refTable: 'equipment', refLabel: 'Thiết bị / 设备', required: true },
   { header: 'Oil Code', key: 'oil_code', column: 'oil_master_id', type: 'ref', refTable: 'oil_master', refLabel: 'Loại dầu / 油品', required: true },
   { header: 'Sampling Point Code', key: 'point_code', column: 'sampling_point_id', type: 'ref', refTable: 'sampling_points', refLabel: 'Điểm lấy mẫu / 取样点' },
-  { header: 'Responsible Person', key: 'responsible_user', column: 'responsible_user_id', type: 'ref', refTable: 'users', refLabel: 'Người phụ trách / 负责人' },
+  { header: 'Responsible Person', key: 'responsible_user', column: 'responsible_user_id', type: 'ref', refTable: 'users', refLabel: 'Người phụ trách / 负责人', softRef: true },
   { header: 'Planned Test Date', key: 'planned_test_date', column: 'planned_test_date', type: 'date', required: true },
   { header: 'Actual Sampling Date', key: 'actual_sampling_date', column: 'actual_sampling_date', type: 'date' },
   { header: 'Test Status', key: 'status', column: 'status', type: 'text' },
@@ -142,7 +144,14 @@ async function prepareTestPlan(payload: Record<string, unknown>): Promise<Prepar
   ) {
     return { error: 'Thiết bị không thuộc nhà máy / phân xưởng đã chọn / 设备不属于所选工厂或车间' }
   }
-  if (equipment[0].oil_master_id && Number(equipment[0].oil_master_id) !== Number(payload.oil_code)) {
+  if (payload.point_code) {
+    // A machine can have several oil points (gear box + hydraulic), so the
+    // point decides the oil; it only has to belong to this machine.
+    const point = await db.query('SELECT equipment_id FROM sampling_points WHERE id = $1', [Number(payload.point_code)])
+    if (!point.length || Number(point[0].equipment_id) !== Number(equipment[0].id)) {
+      return { error: 'Điểm lấy mẫu không thuộc thiết bị này / 取样点不属于该设备' }
+    }
+  } else if (equipment[0].oil_master_id && Number(equipment[0].oil_master_id) !== Number(payload.oil_code)) {
     return { error: 'Loại dầu không khớp với dầu đang sử dụng của thiết bị / 油品与设备使用油品不一致' }
   }
   return {
@@ -440,6 +449,11 @@ router.post(
         if (field.type === 'ref') {
           const map = refMaps[field.refTable ?? '']
           const id = map?.get(raw.toLowerCase())
+          if (!id && field.softRef) {
+            // e.g. an account name from another system: keep the row, leave the person blank
+            payload[field.key] = null
+            continue
+          }
           if (!id) {
             errors.push({ field: field.header, message: (field.refLabel ?? 'Danh mục') + ' không tồn tại: ' + raw + ' / 引用不存在' })
             continue
